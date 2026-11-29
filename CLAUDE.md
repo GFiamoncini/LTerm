@@ -28,7 +28,10 @@ antes da primeira). `Servicos/Atualizador.VersaoPublicada` só aceita quatro nú
 como o app acha o arquivo); o texto sai da seção da tag no `NOTAS-DA-VERSAO.md` (escreva antes da tag). A
 esteira confere que o executável diz `LTerm <versão>`.
 
-A atualização (`Janelas/Atualizacao`): consulta diária (estado em `estado.json`), pílula na barra, troca por
+A atualização (`Janelas/Atualizacao`): consulta diária (estado em `estado.json`) **pela página, não pela
+API** — `releases/latest` redireciona para a tag, e o executável tem endereço fixo (HEAD dá o tamanho). A API
+sem login tem cota de 60/h por IP, dividida com a rede toda; esgotada (foi o que aconteceu na 1.0.0.1), a
+busca falhava com "rate limit". Pílula na barra, troca por
 renomeação (`atual → .old`, apagado na abertura seguinte) **sem reiniciar** — um terminal não pode fechar os
 shells sozinho. Reiniciar é a pedido: solta o socket antes (o novo vira o servidor) e fecha as janelas. O
 caminho do executável é guardado no `Main` (depois da troca o /proc/self/exe aponta para o `.old`).

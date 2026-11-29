@@ -126,9 +126,9 @@ public static class Atualizacao
             AbrirPagina(release.Url.Length > 0 ? release.Url : $"https://github.com/{Atualizador.Slug}/releases/latest");
             return;
         }
-        var mb = arquivo.Tamanho / 1024d / 1024d;
+        var tamanho = arquivo.Tamanho > 0 ? $" ({arquivo.Tamanho / 1024d / 1024d:N0} MB)" : "";
         if (!await Dialogos.Confirmar(janela, $"Instalar o LTerm {release.Tag}?",
-                $"Baixa {mb:N0} MB e troca o executável. Os terminais abertos continuam como estão; a versão nova vale quando o LTerm abrir de novo (ou ao reiniciar pela barra).",
+                $"Baixa o executável{tamanho} e troca o atual. Os terminais abertos continuam como estão; a versão nova vale quando o LTerm abrir de novo (ou ao reiniciar pela barra).",
                 "Instalar", perigo: false))
             return;
 

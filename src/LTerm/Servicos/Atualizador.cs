@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 
 namespace LTerm.Servicos;
 
@@ -121,42 +120,46 @@ public static class Atualizador
         }
     }
 
-    private static HttpClient Cliente(TimeSpan prazo)
+    private static HttpClient Cliente(TimeSpan prazo, bool redirecionar = true)
     {
-        var http = new HttpClient { Timeout = prazo };
+        var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = redirecionar }) { Timeout = prazo };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LTerm", VersaoEmUso is { Length: > 0 } v ? v : "local"));
-        http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return http;
     }
 
-    /// <summary>A última release publicada (o repositório é público: sem token). Null se não há nenhuma.</summary>
+    /// <summary>
+    /// A última release publicada, ou null se não há nenhuma. Pela página, não pela API: a API sem login
+    /// tem cota de 60 consultas por hora por IP, dividida com tudo o que roda na rede (esgotada, a busca
+    /// falhava com "rate limit"). A página /releases/latest redireciona para /releases/tag/&lt;tag&gt;, e o
+    /// endereço do executável é fixo (o workflow dá o nome); um HEAD nele confirma que existe e dá o tamanho.
+    /// </summary>
     public static async Task<Release?> UltimaReleaseAsync(CancellationToken cancelar = default)
     {
+        using var pagina = Cliente(PrazoDaConsulta, redirecionar: false);
+        using var resp = await pagina.GetAsync($"https://github.com/{Slug}/releases/latest", HttpCompletionOption.ResponseHeadersRead, cancelar);
+        var codigo = (int)resp.StatusCode;
+        if (codigo is < 300 or >= 400 || resp.Headers.Location is not { } destino)
+            throw new HttpRequestException($"O GitHub respondeu {codigo} ao procurar a última versão.");
+        if (TagDoEndereco(destino) is not { } tag) return null; // sem release, a página manda para a lista vazia
+
+        var nome = $"LTerm-{tag}{SufixoDoExecutavel}";
+        var url = $"https://github.com/{Slug}/releases/download/{Uri.EscapeDataString(tag)}/{nome}";
         using var http = Cliente(PrazoDaConsulta);
-        using var resp = await http.GetAsync($"https://api.github.com/repos/{Slug}/releases/latest", cancelar);
-        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
-        resp.EnsureSuccessStatusCode();
-        return LerRelease(await resp.Content.ReadAsStringAsync(cancelar));
+        using var cabeca = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, url), HttpCompletionOption.ResponseHeadersRead, cancelar);
+        var arquivos = cabeca.IsSuccessStatusCode
+            ? [new ArquivoDaRelease(nome, cabeca.Content.Headers.ContentLength ?? 0, url)]
+            : new List<ArquivoDaRelease>(); // a release não tem o executável deste sistema: o clique abre a página
+        return new Release(tag, $"https://github.com/{Slug}/releases/tag/{Uri.EscapeDataString(tag)}", "", arquivos);
     }
 
-    /// <summary>Separado da rede para ser testado com uma resposta de verdade da API.</summary>
-    public static Release? LerRelease(string json)
+    /// <summary>A tag no endereço para onde /releases/latest redireciona (…/releases/tag/1.0.0.2).</summary>
+    internal static string? TagDoEndereco(Uri destino)
     {
-        using var doc = JsonDocument.Parse(json);
-        var raiz = doc.RootElement;
-        if (raiz.ValueKind != JsonValueKind.Object || !raiz.TryGetProperty("tag_name", out _)) return null;
-        var arquivos = new List<ArquivoDaRelease>();
-        if (raiz.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-            foreach (var a in assets.EnumerateArray())
-                arquivos.Add(new ArquivoDaRelease(
-                    Texto(a, "name"),
-                    a.TryGetProperty("size", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt64() : 0,
-                    Texto(a, "browser_download_url")));
-        return new Release(Texto(raiz, "tag_name"), Texto(raiz, "html_url"), Texto(raiz, "body"), arquivos);
+        if (!destino.IsAbsoluteUri) destino = new Uri(new Uri("https://github.com"), destino);
+        var partes = destino.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var i = Array.IndexOf(partes, "tag");
+        return i > 0 && partes[i - 1] == "releases" && i + 1 < partes.Length ? Uri.UnescapeDataString(partes[i + 1]) : null;
     }
-
-    private static string Texto(JsonElement e, string campo) =>
-        e.TryGetProperty(campo, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
     /// <summary>
     /// Baixa o executável para um provisório na pasta do atual (a troca é por renomeação, que não cruza

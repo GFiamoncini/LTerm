@@ -31,26 +31,23 @@ public class AtualizadorTests
     public void ComparaSoOsNumeros(string atual, string tag, bool novidade) =>
         Assert.Equal(novidade, Atualizador.TemNovidade(atual, tag));
 
+    [Theory]
+    [InlineData("https://github.com/GFiamoncini/LTerm/releases/tag/1.0.0.2", "1.0.0.2")]
+    [InlineData("/GFiamoncini/LTerm/releases/tag/1.0.0.2", "1.0.0.2")]       // relativo
+    [InlineData("https://github.com/GFiamoncini/LTerm/releases", null)]       // sem release nenhuma
+    [InlineData("https://github.com/login?return_to=x", null)]
+    public void AchaATagNoRedirecionamentoDaPaginaDaUltimaVersao(string endereco, string? tag) =>
+        Assert.Equal(tag, Atualizador.TagDoEndereco(new Uri(endereco, UriKind.RelativeOrAbsolute)));
+
     [Fact]
-    public void LeARespostaDaApiEAchaOExecutavelDesteSistema()
+    public void OExecutavelDaReleaseEODesteSistema()
     {
-        var json = """
-            {
-              "tag_name": "1.0.0.2", "html_url": "https://github.com/GFiamoncini/LTerm/releases/tag/1.0.0.2",
-              "body": "- coisa nova",
-              "assets": [
-                { "name": "LTerm-1.0.0.2-linux-arm64", "size": 10, "browser_download_url": "https://x/arm" },
-                { "name": "LTerm-1.0.0.2-linux-x64", "size": 97609685, "browser_download_url": "https://x/x64" }
-              ]
-            }
-            """;
-        var r = Atualizador.LerRelease(json)!;
-        Assert.Equal("1.0.0.2", r.Tag);
-        Assert.Equal("- coisa nova", r.Notas);
-        Assert.Equal(2, r.Arquivos.Count);
-        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64)
-            Assert.Equal("https://x/x64", r.Executavel?.Url);
-        Assert.Null(Atualizador.LerRelease("""{ "message": "Not Found" }"""));
+        var r = new Release("1.0.0.2", "", "",
+        [
+            new ArquivoDaRelease("LTerm-1.0.0.2-linux-arm64", 1, "https://x/arm"),
+            new ArquivoDaRelease("LTerm-1.0.0.2" + Atualizador.SufixoDoExecutavel, 2, "https://x/este"),
+        ]);
+        Assert.Equal("https://x/este", r.Executavel?.Url);
     }
 
     [Fact]

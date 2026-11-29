@@ -2,6 +2,11 @@
 
 A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
 
+## 1.0.0.2 — 29/11/2026
+
+- A procura por versão nova não usa mais a API do GitHub: a cota dela, sem login, é de 60 consultas por hora
+  para a rede toda, e esgotada a busca falhava com "rate limit". Agora vai pela página da última versão.
+
 ## 1.0.0.1 — 29/11/2026
 
 Primeira versão.
