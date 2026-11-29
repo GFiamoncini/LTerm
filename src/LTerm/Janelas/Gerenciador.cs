@@ -1,0 +1,239 @@
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using LTerm.Config;
+
+namespace LTerm.Janelas;
+
+/// <summary>
+/// O que todas as janelas dividem: a configuração (recarregada quando o arquivo muda), os perfis, os
+/// atalhos e a lista das janelas. É um processo só para todas, como no Windows Terminal: a aba pode
+/// passar de uma janela para a outra com o terminal vivo, e abrir o LTerm de novo abre uma janela aqui.
+/// </summary>
+public static class Gerenciador
+{
+    private static readonly List<JanelaPrincipal> _janelas = [];
+    private static FileSystemWatcher? _vigia;
+    private static DispatcherTimer? _recarga;
+
+    public static Configuracao Config { get; private set; } = new();
+    public static List<Perfil> Perfis { get; private set; } = [];
+    public static List<(Combinacao Tecla, string Comando)> Atalhos { get; private set; } = [];
+
+    /// <summary>O erro da última leitura do arquivo, se houve (a janela mostra).</summary>
+    public static string? ErroDaConfig { get; private set; }
+
+    public static event Action? ConfigMudou;
+
+    public static IReadOnlyList<JanelaPrincipal> Janelas => _janelas;
+
+    public static JanelaPrincipal? UltimaAtiva => _janelas.OrderByDescending(j => j.AtivadaEm).FirstOrDefault();
+
+    /// <summary>Lê a configuração e passa a vigiar o arquivo.</summary>
+    public static void Iniciar(bool vigiar = true)
+    {
+        Recarregar();
+        if (!vigiar) return;
+        try
+        {
+            Directory.CreateDirectory(Configuracao.Pasta);
+            if (!File.Exists(Configuracao.Arquivo)) Config.Salvar();
+            _vigia = new FileSystemWatcher(Configuracao.Pasta, "configuracoes.json")
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+                EnableRaisingEvents = true,
+            };
+            _vigia.Changed += (_, _) => RecarregarDepois();
+            _vigia.Created += (_, _) => RecarregarDepois();
+            _vigia.Renamed += (_, _) => RecarregarDepois();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErroDaConfig = e.Message;
+        }
+    }
+
+    /// <summary>Usa esta configuração (os testes, sem arquivo).</summary>
+    internal static void Usar(Configuracao c)
+    {
+        c.Corrigir();
+        Config = c;
+        Montar();
+    }
+
+    private static void RecarregarDepois()
+    {
+        // o editor grava em vários passos: espera assentar
+        Dispatcher.UIThread.Post(() =>
+        {
+            _recarga ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
+            {
+                _recarga!.Stop();
+                Recarregar();
+            });
+            _recarga.Stop();
+            _recarga.Start();
+        });
+    }
+
+    public static void Recarregar()
+    {
+        var (c, erro) = Configuracao.Carregar();
+        ErroDaConfig = erro;
+        // com erro no arquivo, fica a configuração que estava valendo
+        if (erro is null || _janelas.Count == 0) Config = c;
+        Montar();
+    }
+
+    private static void Montar()
+    {
+        Perfis = LTerm.Config.Perfis.Montar(Config.Perfis);
+        Atalhos = LTerm.Config.Atalhos.Montar(Config.Atalhos);
+        if (Application.Current is { } app) Tema.Aplicar(app, Config.AcharEsquema(null), Config.Opacidade);
+        foreach (var j in _janelas) j.AplicarConfig();
+        ConfigMudou?.Invoke();
+    }
+
+    /// <summary>Muda a configuração e grava o arquivo (a recarga espalha para as janelas).</summary>
+    public static void Alterar(Action<Configuracao> mudanca)
+    {
+        var c = Config.Copia();
+        mudanca(c);
+        c.Corrigir();
+        Config = c;
+        Montar();
+        try
+        {
+            if (_vigia is not null) _vigia.EnableRaisingEvents = false;
+            c.Salvar();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErroDaConfig = e.Message;
+        }
+        finally
+        {
+            if (_vigia is not null) _vigia.EnableRaisingEvents = true;
+        }
+    }
+
+    public static Perfil PerfilPadrao =>
+        LTerm.Config.Perfis.Achar(Perfis, Config.PerfilPadrao) ?? Perfis.FirstOrDefault(p => !p.Oculto) ?? Perfis.FirstOrDefault()
+        ?? new Perfil { Nome = "shell", Comando = Environment.GetEnvironmentVariable("SHELL") ?? "/bin/bash", Icone = "❯" };
+
+    // ------------------------------------------------------------------ janelas
+
+    public static JanelaPrincipal NovaJanela(Pedido? pedido = null, Aba? aba = null, PixelPoint? onde = null)
+    {
+        var j = new JanelaPrincipal();
+        _janelas.Add(j);
+        j.Closed += (_, _) =>
+        {
+            _janelas.Remove(j);
+            SalvarEstado(j);
+        };
+        var estado = LerEstado();
+        if (estado is { Largura: > 200, Altura: > 120 } && Config.LembrarTamanho)
+        {
+            j.Width = estado.Largura;
+            j.Height = estado.Altura;
+        }
+        if (onde is { } p)
+        {
+            j.WindowStartupLocation = WindowStartupLocation.Manual;
+            j.Position = new PixelPoint(Math.Max(p.X - 120, 0), Math.Max(p.Y - 18, 0));
+        }
+        else if (UltimaAtiva is { } outra && outra.WindowState == WindowState.Normal)
+        {
+            // um degrau para o lado da anterior, como os gerenciadores de janela fazem
+            j.WindowStartupLocation = WindowStartupLocation.Manual;
+            j.Position = outra.Position + new PixelPoint(36, 36);
+        }
+        else j.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        if (aba is not null) j.Adicionar(aba);
+        else j.Atender(pedido ?? new Pedido());
+        j.Show();
+        j.Activate();
+        return j;
+    }
+
+    /// <summary>
+    /// A aba foi solta fora da faixa: na faixa de outra janela, vai para lá; no vazio, vira uma janela
+    /// nova onde foi solta. A única aba de uma janela solta no vazio só leva a janela junto.
+    /// </summary>
+    public static void SoltarAba(Aba aba, JanelaPrincipal origem, PixelPoint tela)
+    {
+        foreach (var destino in _janelas.Where(j => j != origem).OrderByDescending(j => j.AtivadaEm))
+        {
+            var vaga = destino.Faixa.VagaEm(tela);
+            if (vaga < 0) continue;
+            origem.Retirar(aba);
+            destino.Adicionar(aba, vaga);
+            destino.Activate();
+            return;
+        }
+        if (origem.Abas.Count == 1)
+        {
+            origem.Position = new PixelPoint(Math.Max(tela.X - 120, 0), Math.Max(tela.Y - 18, 0));
+            return;
+        }
+        origem.Retirar(aba);
+        NovaJanela(aba: aba, onde: tela);
+    }
+
+    /// <summary>Um pedido de fora (outra execução do lterm): nova aba na última janela ou nova janela.</summary>
+    public static void Atender(Pedido pedido)
+    {
+        if (pedido.NovaAba && UltimaAtiva is { } j)
+        {
+            j.Atender(pedido);
+            j.Activate();
+            return;
+        }
+        NovaJanela(pedido);
+    }
+
+    // ------------------------------------------------------------------ estado (o tamanho da janela)
+
+    private sealed record Estado(double Largura, double Altura);
+
+    private static string ArquivoDeEstado => Path.Combine(Configuracao.Pasta, "estado.json");
+
+    private static Estado? LerEstado()
+    {
+        try
+        {
+            return File.Exists(ArquivoDeEstado) ? JsonSerializer.Deserialize<Estado>(File.ReadAllText(ArquivoDeEstado)) : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static void SalvarEstado(JanelaPrincipal j)
+    {
+        if (j.WindowState != WindowState.Normal || Environment.GetEnvironmentVariable("LTERM_HOME") is { Length: > 0 }) return;
+        try
+        {
+            Directory.CreateDirectory(Configuracao.Pasta);
+            File.WriteAllText(ArquivoDeEstado, JsonSerializer.Serialize(new Estado(j.Bounds.Width, j.Bounds.Height)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // sem lembrar o tamanho, nada se perde
+        }
+    }
+}
+
+/// <summary>O que abrir: de onde, com que perfil ou comando, e se numa aba da janela que já existe.</summary>
+public sealed record Pedido
+{
+    public string? Pasta { get; init; }
+    public string? Perfil { get; init; }
+    public List<string>? Comando { get; init; }
+    public string? Titulo { get; init; }
+    public bool NovaAba { get; init; }
+}

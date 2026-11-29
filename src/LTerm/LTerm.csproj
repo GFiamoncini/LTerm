@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>LTerm</RootNamespace>
+    <AssemblyName>LTerm</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- abre mais rápido: o código já vem compilado para a máquina -->
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
+    <!-- o Skia 3 (o Avalonia 11.3 vem com o 2.88): o 2.88 não desenha o emoji colorido COLRv1, que é o
+         único Noto Color Emoji do Fedora, e caía no Symbola em preto e branco -->
+    <PackageReference Include="SkiaSharp" Version="3.119.2" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.2" />
+    <!-- o motor: só o parser VT e o buffer (MIT, tomlm). O desenho e a entrada são daqui -->
+    <PackageReference Include="XTerm.NET" Version="3.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LTerm.Testes" />
+  </ItemGroup>
+
+</Project>

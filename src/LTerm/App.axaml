@@ -1,0 +1,96 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="LTerm.App"
+             RequestedThemeVariant="Dark">
+  <!-- As cores (FundoDaJanela, Texto, Destaque…) são recursos que o Tema.Aplicar põe a partir do esquema de
+       cores do terminal; aqui só a forma das coisas. -->
+  <Application.Styles>
+    <FluentTheme />
+
+    <!-- :is(Window) e não Window: o seletor de tipo só pega o Window exato, e as janelas daqui são subclasses -->
+    <Style Selector=":is(Window)">
+      <Setter Property="FontFamily" Value="Adwaita Sans, Cantarell, Inter, sans-serif" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+    </Style>
+
+    <!-- botões só com ícone: chatos, com um fundo leve sob o mouse -->
+    <Style Selector="Button.icone">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.icone:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FundoSobOMouse}" />
+    </Style>
+    <Style Selector="Button.icone:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Borda}" />
+    </Style>
+
+    <!-- as abas na barra -->
+    <Style Selector="Border.aba">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.aba:pointerover">
+      <Setter Property="Background" Value="{DynamicResource FundoSobOMouse}" />
+    </Style>
+    <Style Selector="Border.aba.ativa">
+      <Setter Property="Background" Value="{DynamicResource FundoDaAbaAtiva}" />
+    </Style>
+    <Style Selector="Border.aba TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextoApagado}" />
+    </Style>
+    <Style Selector="Border.aba.ativa TextBlock, Border.aba:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+    </Style>
+    <Style Selector="Border.aba Button.fecharAba">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.aba.ativa Button.fecharAba, Border.aba:pointerover Button.fecharAba">
+      <Setter Property="Opacity" Value="0.85" />
+    </Style>
+
+    <!-- os botões dos diálogos -->
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="14,6" />
+    </Style>
+    <Style Selector="Button.primario">
+      <Setter Property="Background" Value="{DynamicResource Destaque}" />
+      <Setter Property="Foreground" Value="#101010" />
+    </Style>
+    <Style Selector="Button.primario:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Destaque}" />
+      <Setter Property="Foreground" Value="#101010" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+    <Style Selector="Button.perigo">
+      <Setter Property="Background" Value="{DynamicResource Perigo}" />
+      <Setter Property="Foreground" Value="#101010" />
+    </Style>
+    <Style Selector="Button.perigo:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Perigo}" />
+      <Setter Property="Foreground" Value="#101010" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+
+    <!-- a paleta e a lista de seções: itens baixos, seleção no tom de destaque -->
+    <Style Selector="ListBox.paleta ListBoxItem, ListBox.secoes ListBoxItem">
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style Selector="ListBox.paleta ListBoxItem:selected /template/ ContentPresenter, ListBox.secoes ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DestaqueSuave}" />
+    </Style>
+
+    <Style Selector="MenuItem">
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+  </Application.Styles>
+</Application>

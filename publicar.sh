@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Instala (ou atualiza) o LTerm para o usuário atual: um executável autocontido, de arquivo único, em
+# ~/.local/opt/LTerm, o comando "lterm" em ~/.local/bin e o atalho no menu (com "Nova janela" e "Nova aba"
+# no botão direito do ícone). Nada precisa de root, e nada vira padrão do sistema sozinho.
+#
+# Uso:
+#   ./publicar.sh                              # instala ou atualiza
+#   ./publicar.sh -d /tmp/lterm --sem-atalho   # uma cópia de teste: o instalado e o menu ficam como estão
+#
+# O LTerm aberto continua com a versão antiga até fechar TODAS as janelas dele (é um processo só: abrir
+# de novo com ele aberto só abre uma janela no antigo).
+set -euo pipefail
+
+raiz="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+destino="$HOME/.local/opt/LTerm"
+atalho=1
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -d|--destino) destino="${2:?falta a pasta depois de $1}"; shift 2 ;;
+        --sem-atalho) atalho=0; shift ;;
+        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "opção desconhecida: $1" >&2; exit 2 ;;
+    esac
+done
+
+command -v dotnet >/dev/null || { echo "Falta o .NET SDK 10 (no Fedora: sudo dnf install dotnet-sdk-10.0)." >&2; exit 1; }
+case "$(uname -m)" in
+    x86_64) rid=linux-x64 ;;
+    aarch64|arm64) rid=linux-arm64 ;;
+    *) echo "arquitetura não suportada: $(uname -m)" >&2; exit 1 ;;
+esac
+
+# monta numa pasta temporária e só troca no fim: falha no meio não deixa a instalação pela metade
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+dotnet publish "$raiz/src/LTerm/LTerm.csproj" -r "$rid" -c Release --self-contained true \
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o "$tmp" -nologo -v quiet
+
+mkdir -p "$destino"
+# copia ao lado e troca com um mv: o LTerm aberto continua com o executável antigo até fechar
+cp "$tmp/LTerm" "$destino/.LTerm.novo"
+chmod 755 "$destino/.LTerm.novo"
+mv -f "$destino/.LTerm.novo" "$destino/LTerm"
+
+versao="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$raiz/Directory.Build.props")"
+printf '  %s  %s  versão %s\n' "$destino/LTerm" "$(du -h "$destino/LTerm" | cut -f1)" "$versao"
+[ "$atalho" = 1 ] || exit 0
+
+dados="${XDG_DATA_HOME:-$HOME/.local/share}"
+mkdir -p "$HOME/.local/bin" "$dados/applications" "$dados/icons/hicolor/256x256/apps" "$dados/icons/hicolor/scalable/apps"
+ln -sfn "$destino/LTerm" "$HOME/.local/bin/lterm"
+cp "$raiz/src/LTerm/Assets/lterm.png" "$dados/icons/hicolor/256x256/apps/lterm.png"
+cp "$raiz/src/LTerm/Assets/lterm.svg" "$dados/icons/hicolor/scalable/apps/lterm.svg"
+cat > "$dados/applications/lterm.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=LTerm
+GenericName=Terminal
+Comment=Terminal com abas, divisões e várias janelas
+Exec="$destino/LTerm"
+Icon=lterm
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;terminal;console;
+StartupWMClass=LTerm
+StartupNotify=false
+Actions=nova-janela;nova-aba;
+
+[Desktop Action nova-janela]
+Name=Nova janela
+Exec="$destino/LTerm"
+
+[Desktop Action nova-aba]
+Name=Nova aba
+Exec="$destino/LTerm" --aba
+EOF
+command -v update-desktop-database >/dev/null && update-desktop-database "$dados/applications" || true
+command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t -f "$dados/icons/hicolor" || true
+echo "  atalho: $dados/applications/lterm.desktop e o comando $HOME/.local/bin/lterm"

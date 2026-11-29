@@ -1,0 +1,326 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using LTerm.Janelas;
+using Xunit;
+
+namespace LTerm.Testes;
+
+/// <summary>
+/// A janela inteira, com bash de verdade nos painéis (sem o .bashrc do usuário). Com LTERM_FOTOS=pasta,
+/// grava as fotos das telas, para conferir o visual.
+/// </summary>
+public class JanelaTests : IDisposable
+{
+    public void Dispose()
+    {
+        foreach (var j in Gerenciador.Janelas.ToList()) j.FecharSemPerguntar();
+        Esperar.Um(20);
+    }
+
+    private static JanelaPrincipal Abrir(Pedido? p = null, Action<LTerm.Config.Configuracao>? ajuste = null)
+    {
+        Isolamento.Config(ajuste);
+        var j = Gerenciador.NovaJanela(p ?? new Pedido { Pasta = "/tmp" });
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains('$')), "o shell não mostrou o prompt");
+        return j;
+    }
+
+    internal static string Texto(Painel p)
+    {
+        var b = p.Sessao.Motor.Buffer;
+        return string.Join("\n", Enumerable.Range(0, b.Lines.Length).Select(i => b.GetLine(i)!.TranslateToString(true, 0, b.Cols)));
+    }
+
+    private static void Tecla(Window j, Key k, RawInputModifiers m = RawInputModifiers.None, PhysicalKey f = PhysicalKey.None, string? simbolo = null)
+    {
+        j.KeyPress(k, m, f, simbolo);
+        // a tecla pode ter fechado a janela (Enter confirmando o fechar)
+        if (j.PlatformImpl is not null) j.KeyRelease(k, m, f, simbolo);
+        Esperar.Um(10);
+    }
+
+    private static void Digitar(Window j, string texto)
+    {
+        j.KeyTextInput(texto);
+        Esperar.Um(10);
+    }
+
+    private static void Enter(Window j) => Tecla(j, Key.Enter, f: PhysicalKey.Enter);
+
+    internal static void Foto(Window j, string nome)
+    {
+        var pasta = Environment.GetEnvironmentVariable("LTERM_FOTOS");
+        if (string.IsNullOrEmpty(pasta)) return;
+        Directory.CreateDirectory(pasta);
+        Esperar.Um(30);
+        j.CaptureRenderedFrame()?.Save(Path.Combine(pasta, nome + ".png"));
+    }
+
+    [AvaloniaFact]
+    public void AbreNoShellNaPastaPedidaEODigitadoChegaAEle()
+    {
+        var j = Abrir();
+        Digitar(j, "echo oi-$((40+2))");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("oi-42")));
+        Digitar(j, "pwd");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("\n/tmp")), Texto(j.PainelAtivo!));
+        Foto(j, "1-uma-aba");
+    }
+
+    [AvaloniaFact]
+    public void AcentosEEmojiDigitadosVoltamIguais()
+    {
+        var j = Abrir();
+        Digitar(j, "echo ação-çã-😀");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("\nação-çã-😀")));
+    }
+
+    [AvaloniaFact]
+    public void OsAtalhosDoWindowsTerminalDividemNavegamEFecham()
+    {
+        var j = Abrir();
+        var aba = j.AbaAtiva!;
+        var primeiro = aba.Ativo;
+
+        Tecla(j, Key.OemPlus, RawInputModifiers.Alt | RawInputModifiers.Shift, PhysicalKey.Equal, "+");
+        Assert.Equal(2, aba.Arvore.Quantos);
+        var direita = aba.Ativo;
+        Assert.NotEqual(primeiro, direita);
+
+        Tecla(j, Key.OemMinus, RawInputModifiers.Alt | RawInputModifiers.Shift, PhysicalKey.Minus, "_");
+        Assert.Equal(3, aba.Arvore.Quantos);
+        var embaixo = aba.Ativo;
+        Esperar.Um(50);
+        var rd = aba.Arvore.RetanguloDe(direita)!.Value;
+        var re = aba.Arvore.RetanguloDe(embaixo)!.Value;
+        var rp = aba.Arvore.RetanguloDe(primeiro)!.Value;
+        Assert.True(rp.Right <= rd.Left, "o segundo fica à direita do primeiro");
+        Assert.True(rd.Bottom <= re.Top, "o terceiro fica embaixo do segundo");
+
+        // Alt+← vai para o da esquerda, Alt+→ volta para a coluna da direita
+        Tecla(j, Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft);
+        Assert.Equal(primeiro, aba.Ativo);
+        Tecla(j, Key.Right, RawInputModifiers.Alt, PhysicalKey.ArrowRight);
+        Assert.NotEqual(primeiro, aba.Ativo);
+        Assert.True(Esperar.Ate(() => aba.Arvore.Paineis.All(p => Texto(p).Contains('$'))), "todos os painéis com shell");
+        Foto(j, "2-tres-paineis");
+
+        // Alt+Shift+← move o divisor; Ctrl+Shift+Z amplia
+        var antes = aba.Arvore.RetanguloDe(primeiro)!.Value.Width;
+        Tecla(j, Key.Left, RawInputModifiers.Alt | RawInputModifiers.Shift, PhysicalKey.ArrowLeft);
+        Esperar.Um(30);
+        Assert.True(aba.Arvore.RetanguloDe(primeiro)!.Value.Width < antes);
+        Tecla(j, Key.Z, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Z, "Z");
+        Assert.NotNull(aba.Arvore.Ampliado);
+        Tecla(j, Key.Z, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Z, "Z");
+        Assert.Null(aba.Arvore.Ampliado);
+
+        // Ctrl+Shift+W fecha o painel ativo (o shell parado não pergunta nada)
+        Tecla(j, Key.W, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.W, "W");
+        Assert.Equal(2, aba.Arvore.Quantos);
+        Assert.Contains(aba.Ativo, aba.Arvore.Paineis);
+    }
+
+    [AvaloniaFact]
+    public void ComUmPainelSoOAltSetaContinuaDoShell()
+    {
+        var j = Abrir();
+        Digitar(j, "cat -v");
+        Enter(j);
+        Esperar.Um(100);
+        Tecla(j, Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft);
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("^[[1;3D")), Texto(j.PainelAtivo!));
+        Assert.Equal(1, j.AbaAtiva!.Arvore.Quantos);
+    }
+
+    [AvaloniaFact]
+    public void AbasNovasTrocamMudamDeLugarEVaoParaOutraJanela()
+    {
+        var j = Abrir();
+        Tecla(j, Key.T, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.T, "T");
+        Tecla(j, Key.T, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.T, "T");
+        Assert.Equal(3, j.Abas.Count);
+        Assert.Equal(j.Abas[2], j.AbaAtiva);
+        // a aba nova nasce na pasta do painel de onde saiu
+        Assert.True(Esperar.Ate(() => j.Abas.All(a => a.Ativo.Sessao.PastaAtual() == "/tmp")));
+
+        Tecla(j, Key.Tab, RawInputModifiers.Control, PhysicalKey.Tab);
+        Assert.Equal(j.Abas[0], j.AbaAtiva);
+        Tecla(j, Key.D2, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.Digit2, "2");
+        Assert.Equal(j.Abas[1], j.AbaAtiva);
+
+        var segunda = j.AbaAtiva!;
+        Tecla(j, Key.PageDown, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.PageDown);
+        Assert.Equal(segunda, j.Abas[2]);
+        Foto(j, "3-tres-abas");
+
+        var pid = segunda.Ativo.Sessao.Pid;
+        j.Executar("abaParaNovaJanela");
+        Assert.Equal(2, Gerenciador.Janelas.Count);
+        var outra = Gerenciador.Janelas.Single(x => x != j);
+        Assert.Equal(segunda, Assert.Single(outra.Abas));
+        Assert.Equal(pid, segunda.Ativo.Sessao.Pid); // o mesmo terminal, vivo
+        Assert.Equal(2, j.Abas.Count);
+
+        // e volta, soltando na faixa da primeira janela
+        var primeira = j.Abas[0];
+        Gerenciador.SoltarAba(primeira, j, outra.Faixa.PointToScreen(new Point(5, 10)));
+        Assert.Equal(2, outra.Abas.Count);
+        Assert.Contains(primeira, outra.Abas);
+        Assert.Single(j.Abas);
+    }
+
+    [AvaloniaFact]
+    public void FecharComComandoRodandoPerguntaAntes()
+    {
+        var j = Abrir();
+        Digitar(j, "sleep 30");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => j.PainelAtivo!.Sessao.Ocupada()));
+        Assert.Equal("sleep", j.PainelAtivo!.Sessao.ComandoEmPrimeiroPlano());
+
+        j.Executar("fecharAba");
+        Esperar.Um(30);
+        Assert.Single(j.CamadaModal.Children);
+        Foto(j, "4-confirmar");
+        Tecla(j, Key.Escape, f: PhysicalKey.Escape);
+        Assert.Empty(j.CamadaModal.Children);
+        Assert.Single(j.Abas);
+
+        // fechar a janela também pergunta
+        j.Close();
+        Esperar.Um(30);
+        Assert.Single(j.CamadaModal.Children);
+        Assert.Contains(j, Gerenciador.Janelas);
+        Enter(j);
+        Esperar.Um(30);
+        Assert.DoesNotContain(j, Gerenciador.Janelas);
+    }
+
+    [AvaloniaFact]
+    public void OShellQueSaiComErroDeixaOAvisoEEnterFecha()
+    {
+        var j = Abrir();
+        Tecla(j, Key.T, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.T, "T");
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains('$')));
+        Digitar(j, "exit 3");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("código 3")));
+        Assert.Equal(2, j.Abas.Count);
+        Enter(j);
+        Assert.True(Esperar.Ate(() => j.Abas.Count == 1));
+
+        // saindo com 0, o painel fecha sozinho
+        Digitar(j, "exit");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => !Gerenciador.Janelas.Contains(j)));
+    }
+
+    [AvaloniaFact]
+    public void APaletaAchaEFazOComando()
+    {
+        var j = Abrir();
+        Tecla(j, Key.P, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.P, "P");
+        Digitar(j, "dividir baixo");
+        Foto(j, "5-paleta");
+        Enter(j);
+        Esperar.Um(30);
+        Assert.Equal(2, j.AbaAtiva!.Arvore.Quantos);
+        var r = j.AbaAtiva.Arvore.Paineis.Select(p => j.AbaAtiva.Arvore.RetanguloDe(p)!.Value).ToList();
+        Assert.True(r[0].Bottom <= r[1].Top);
+    }
+
+    [AvaloniaFact]
+    public void ABuscaMarcaOsTrechos()
+    {
+        var j = Abrir();
+        Digitar(j, "for i in 1 2 3; do echo achei-$i; done");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("achei-3")));
+        Tecla(j, Key.F, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.F, "F");
+        Digitar(j, "achei");
+        Assert.True(Esperar.Ate(() => j.PainelAtivo!.Terminal.Achados.Count == 4), $"{j.PainelAtivo!.Terminal.Achados.Count} achados; foco em {j.FocusManager?.GetFocusedElement()}"); // os 3 e o comando
+        Foto(j, "6-busca");
+        Tecla(j, Key.Escape, f: PhysicalKey.Escape);
+        Assert.Empty(j.PainelAtivo!.Terminal.Achados);
+        Assert.True(j.PainelAtivo.Terminal.IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void ArrastarSelecionaECtrlCCopiaSemMandarOInterrompe()
+    {
+        var j = Abrir();
+        Digitar(j, "echo palavra-unica");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("\npalavra-unica")));
+        var t = j.PainelAtivo!.Terminal;
+        var b = j.PainelAtivo.Sessao.Motor.Buffer;
+        var linha = Enumerable.Range(0, b.Rows).First(r => b.GetLine(b.YDisp + r)!.TranslateToString(true, 0, b.Cols) == "palavra-unica");
+        Point Celula(int col) => t.TranslatePoint(new Point(6 + (col + 0.5) * t.LarguraDaCelula, 6 + (linha + 0.5) * t.AlturaDaCelula), j)!.Value;
+
+        // dois cliques na palavra
+        j.MouseDown(Celula(3), MouseButton.Left);
+        j.MouseUp(Celula(3), MouseButton.Left);
+        j.MouseDown(Celula(3), MouseButton.Left);
+        j.MouseUp(Celula(3), MouseButton.Left);
+        Esperar.Um(20);
+        Assert.Equal("palavra-unica", t.Selecao.Texto(b));
+        Tecla(j, Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
+        Assert.Equal("palavra-unica", Isolamento.AreaDeTransferencia);
+        Assert.False(t.Selecao.Ativa);
+
+        // Ctrl+V cola
+        Isolamento.AreaDeTransferencia = "echo colado-$((1+1))";
+        Tecla(j, Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => Texto(j.PainelAtivo!).Contains("\ncolado-2")));
+    }
+
+    [AvaloniaFact]
+    public void AConfiguracaoMudaAoVivoEZoomEDoPainel()
+    {
+        var j = Abrir();
+        var t = j.PainelAtivo!.Terminal;
+        var colunas = t.Colunas;
+        Gerenciador.Alterar(c => c.TamanhoDaFonte = 20);
+        Esperar.Um(30);
+        Assert.True(t.Colunas < colunas, "fonte maior, menos colunas");
+        Assert.Equal(t.Colunas, j.PainelAtivo.Sessao.Motor.Cols);
+
+        // o zoom é do painel; um passo pode cair na mesma largura de célula (ela é arredondada no
+        // pixel), três não
+        var antes = t.Colunas;
+        for (var i = 0; i < 3; i++) Tecla(j, Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, "-");
+        Esperar.Um(30);
+        Assert.Equal(17, t.TamanhoDaFonte);
+        Assert.True(t.Colunas > antes, $"{t.Colunas} > {antes}?");
+        Assert.Equal(t.Colunas, j.PainelAtivo.Sessao.Motor.Cols);
+        Tecla(j, Key.D0, RawInputModifiers.Control, PhysicalKey.Digit0, "0");
+        Esperar.Um(30);
+        Assert.Equal(antes, t.Colunas);
+    }
+
+    [AvaloniaFact]
+    public void OProgramaDeTelaCheiaRecebeOMouseEARodaVolta()
+    {
+        var j = Abrir();
+        var p = j.PainelAtivo!;
+        // o modo de mouse do programa: o clique vira sequência, a roda também
+        Digitar(j, "printf '\\e[?1000h\\e[?1006h'; cat -v");
+        Enter(j);
+        Assert.True(Esperar.Ate(() => p.Sessao.Motor.MouseTrackingMode != XTerm.Input.MouseTrackingMode.None));
+        var centro = p.Terminal.TranslatePoint(new Point(6 + 2.5 * p.Terminal.LarguraDaCelula, 6 + 1.5 * p.Terminal.AlturaDaCelula), j)!.Value;
+        j.MouseDown(centro, MouseButton.Left);
+        j.MouseUp(centro, MouseButton.Left);
+        Assert.True(Esperar.Ate(() => Texto(p).Contains("^[[<0;3;2M")), Texto(p));
+        Assert.False(p.Terminal.Selecao.Ativa);
+    }
+}
