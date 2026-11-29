@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -133,7 +132,7 @@ public static class Gerenciador
             _janelas.Remove(j);
             SalvarEstado(j);
         };
-        var estado = LerEstado();
+        var estado = Estado.Ler();
         if (estado is { Largura: > 200, Altura: > 120 } && Config.LembrarTamanho)
         {
             j.Width = estado.Largura;
@@ -197,34 +196,15 @@ public static class Gerenciador
 
     // ------------------------------------------------------------------ estado (o tamanho da janela)
 
-    private sealed record Estado(double Largura, double Altura);
-
-    private static string ArquivoDeEstado => Path.Combine(Configuracao.Pasta, "estado.json");
-
-    private static Estado? LerEstado()
-    {
-        try
-        {
-            return File.Exists(ArquivoDeEstado) ? JsonSerializer.Deserialize<Estado>(File.ReadAllText(ArquivoDeEstado)) : null;
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
     private static void SalvarEstado(JanelaPrincipal j)
     {
-        if (j.WindowState != WindowState.Normal || Environment.GetEnvironmentVariable("LTERM_HOME") is { Length: > 0 }) return;
-        try
+        // maximizada ou em tela cheia o tamanho não diz nada sobre a próxima janela
+        if (j.WindowState != WindowState.Normal) return;
+        Estado.Alterar(e =>
         {
-            Directory.CreateDirectory(Configuracao.Pasta);
-            File.WriteAllText(ArquivoDeEstado, JsonSerializer.Serialize(new Estado(j.Bounds.Width, j.Bounds.Height)));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // sem lembrar o tamanho, nada se perde
-        }
+            e.Largura = j.Bounds.Width;
+            e.Altura = j.Bounds.Height;
+        });
     }
 }
 

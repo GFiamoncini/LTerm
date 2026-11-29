@@ -21,6 +21,8 @@ public sealed class JanelaDeConfiguracoes : Window
     /// <summary>A tela aberta agora, se há uma (é uma só).</summary>
     internal static JanelaDeConfiguracoes? Aberta => _aberta;
     private bool _montando;
+
+    internal ScrollViewer Rolagem { get; }
     private readonly ContentControl _pagina = new();
     private readonly ListBox _secoes;
 
@@ -47,7 +49,7 @@ public sealed class JanelaDeConfiguracoes : Window
 
         _secoes = new ListBox
         {
-            ItemsSource = new[] { "Aparência", "Comportamento", "Perfis", "Atalhos" },
+            ItemsSource = new[] { "Aparência", "Comportamento", "Perfis", "Atalhos", "Sobre" },
             SelectedIndex = 0,
             Width = 170,
             Background = Brushes.Transparent,
@@ -58,7 +60,10 @@ public sealed class JanelaDeConfiguracoes : Window
 
         var titulo = new TextBlock { Text = "Configurações", FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0) };
         titulo.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Texto"));
+        // com fundo: sem ele, o clique no vazio da barra não chega nela (só no texto e no botão), e a
+        // janela não arrastava
         var barra = new DockPanel { Height = JanelaPrincipal.AlturaDaBarra };
+        barra.Bind(DockPanel.BackgroundProperty, new DynamicResourceExtension("FundoDaJanela"));
         var (esq, dir) = BotoesDoGnome.Layout();
         var botoes = esq.Concat(dir).Where(b => b == "close").ToList();
         if (botoes.Count > 0)
@@ -70,10 +75,26 @@ public sealed class JanelaDeConfiguracoes : Window
         barra.Children.Add(titulo);
         barra.PointerPressed += (_, e) =>
         {
-            if (!e.Handled && e.GetCurrentPoint(barra).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
+            if (e.Handled || !e.GetCurrentPoint(barra).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            else BeginMoveDrag(e);
+            e.Handled = true;
         };
 
-        var rolagem = new ScrollViewer { Content = _pagina, Padding = new Thickness(20, 8, 24, 20) };
+        // a largura presa à da janela: o conteúdo quebra linha em vez de passar da borda (e sumir). A barra
+        // sempre inteira, não o fio do Fluent que só aparece com o mouse em cima
+        // a folga vai como margem da página, não como Padding da rolagem: o ScrollContentPresenter mede o
+        // conteúdo sem descontar o Padding (e só desconta ao arrumar), então o que coubesse nos 44 px de
+        // diferença passava da borda em vez de quebrar linha
+        _pagina.Margin = new Thickness(20, 8, 24, 20);
+        Rolagem = new ScrollViewer
+        {
+            Content = _pagina,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            AllowAutoHide = false,
+        };
+        var rolagem = Rolagem;
         var corpo = new DockPanel();
         DockPanel.SetDock(barra, Dock.Top);
         DockPanel.SetDock(_secoes, Dock.Left);
@@ -102,11 +123,13 @@ public sealed class JanelaDeConfiguracoes : Window
         _montando = true;
         try
         {
+            Rolagem?.ScrollToHome();
             _pagina.Content = _secoes.SelectedIndex switch
             {
                 1 => Comportamento(),
                 2 => PaginaDePerfis(),
                 3 => PaginaDeAtalhos(),
+                4 => Sobre(),
                 _ => Aparencia(),
             };
         }
@@ -139,7 +162,7 @@ public sealed class JanelaDeConfiguracoes : Window
             ItemsSource = Fontes.Monoespacadas(),
             FilterMode = AutoCompleteFilterMode.ContainsOrdinal,
             MinimumPrefixLength = 0,
-            Width = 360,
+            Width = 460,
         };
         fonte.LostFocus += (_, _) => Gravar(x => x.Fonte = string.IsNullOrWhiteSpace(fonte.Text) ? Configuracao.FontePadrao : fonte.Text!);
         fonte.KeyDown += (_, e) =>
@@ -271,23 +294,72 @@ public sealed class JanelaDeConfiguracoes : Window
         var abrir = new Button { Content = "Abrir o configuracoes.json" };
         abrir.Click += (_, _) => (Owner as JanelaPrincipal ?? Gerenciador.UltimaAtiva)?.Executar("abrirArquivoDeConfiguracoes");
         p.Children.Add(abrir);
-        var grade = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 8, 0, 0) };
-        var linha = 0;
+        // uma linha por comando: o nome e, embaixo, o id (o que vai no configuracoes.json); as teclas à
+        // direita, em selos que quebram para baixo se não couberem. Tudo dentro da largura da janela
+        var lista = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
         foreach (var c in Atalhos.Comandos)
         {
             var teclas = Gerenciador.Atalhos.Where(a => a.Comando == c.Id).Select(a => a.Tecla.ToString()).ToList();
             if (teclas.Count == 0 && c.Id.Contains(':')) continue;
-            grade.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var nome = new TextBlock { Text = c.Nome, Margin = new Thickness(0, 4) };
-            var id = new TextBlock { Text = c.Id, FontSize = 11, Margin = new Thickness(16, 4), VerticalAlignment = VerticalAlignment.Center };
+            var nome = new TextBlock { Text = c.Nome, TextWrapping = TextWrapping.Wrap };
+            nome.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Texto"));
+            var id = new TextBlock { Text = c.Id, FontSize = 11 };
             id.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextoApagado"));
-            var t = new TextBlock { Text = teclas.Count > 0 ? string.Join("   ", teclas) : "—", Margin = new Thickness(0, 4), HorizontalAlignment = HorizontalAlignment.Right };
-            Grid.SetRow(nome, linha); Grid.SetRow(id, linha); Grid.SetRow(t, linha);
-            Grid.SetColumn(id, 1); Grid.SetColumn(t, 2);
-            grade.Children.Add(nome); grade.Children.Add(id); grade.Children.Add(t);
-            linha++;
+            var selos = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 260 };
+            if (teclas.Count == 0) selos.Children.Add(new TextBlock { Text = "—", Margin = new Thickness(4, 0) });
+            foreach (var tecla in teclas) selos.Children.Add(Selo(tecla));
+            var linha = new DockPanel { Margin = new Thickness(0, 3) };
+            DockPanel.SetDock(selos, Dock.Right);
+            linha.Children.Add(selos);
+            linha.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 12, 0), Children = { nome, id } });
+            lista.Children.Add(linha);
         }
-        p.Children.Add(grade);
+        p.Children.Add(lista);
+        return p;
+    }
+
+    private static Border Selo(string tecla)
+    {
+        var b = new Border
+        {
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6, 1),
+            Margin = new Thickness(4, 2, 0, 2),
+            Child = new TextBlock { Text = tecla, FontSize = 11 },
+        };
+        b.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("Borda"));
+        return b;
+    }
+
+    private Control Sobre()
+    {
+        var p = Pagina("Sobre");
+        var versao = Servicos.Atualizador.VersaoEmUso;
+        var nome = new TextBlock { Text = "LTerm " + (versao.Length > 0 ? versao : "(build local)"), FontSize = 15, FontWeight = FontWeight.SemiBold };
+        nome.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Texto"));
+        p.Children.Add(nome);
+        p.Children.Add(Dica(versao.Length > 0
+            ? "A versão vem das releases do GitHub. Havendo uma nova, aparece uma pílula na barra das abas: o clique baixa e instala sem fechar os terminais, e a versão nova vale quando o LTerm abrir de novo."
+            : "Este LTerm foi compilado aqui, sem versão: não se atualiza sozinho. O publicar.sh dentro de um clone com as tags carimba a versão."));
+
+        var situacao = Dica(Atualizacao.Pilula ?? "");
+        var procurar = new Button { Content = "Procurar atualização", IsEnabled = versao.Length > 0 };
+        procurar.Click += async (_, _) =>
+        {
+            procurar.IsEnabled = false;
+            situacao.Text = "Procurando…";
+            situacao.Text = await Atualizacao.Verificar(pedida: true);
+            procurar.IsEnabled = true;
+            if (Atualizacao.Disponivel is not null && (Owner as JanelaPrincipal ?? Gerenciador.UltimaAtiva) is { } j)
+                await Atualizacao.Agir(j);
+        };
+        var paginaDasVersoes = new Button { Content = "Ver as versões no GitHub" };
+        paginaDasVersoes.Click += (_, _) => Atualizacao.AbrirPagina($"https://github.com/{Servicos.Atualizador.Slug}/releases");
+        p.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { procurar, paginaDasVersoes } });
+        p.Children.Add(situacao);
+        p.Children.Add(Marcar("Procurar versão nova uma vez por dia e avisar na barra", Gerenciador.Config.AvisarAtualizacao,
+            v => Gravar(x => x.AvisarAtualizacao = v)));
         return p;
     }
 
@@ -322,11 +394,28 @@ public sealed class JanelaDeConfiguracoes : Window
         return p;
     }
 
-    private static CheckBox Marcar(string nome, bool valor, Action<bool> mudou)
+    /// <summary>
+    /// Uma caixa de marcar com o texto ao lado, quebrando linha. Não é o conteúdo do CheckBox: o modelo do
+    /// Fluent mede o conteúdo com a largura toda, sem tirar a do quadradinho, e a frase longa passava da
+    /// borda. Clicar no texto marca também.
+    /// </summary>
+    private static Control Marcar(string nome, bool valor, Action<bool> mudou)
     {
-        var c = new CheckBox { Content = nome, IsChecked = valor };
-        c.IsCheckedChanged += (_, _) => mudou(c.IsChecked == true);
-        return c;
+        var caixa = new CheckBox { IsChecked = valor, MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Top };
+        caixa.IsCheckedChanged += (_, _) => mudou(caixa.IsChecked == true);
+        var texto = new TextBlock { Text = nome, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        texto.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Texto"));
+        texto.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(texto).Properties.IsLeftButtonPressed) return;
+            caixa.IsChecked = caixa.IsChecked != true;
+            e.Handled = true;
+        };
+        var linha = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Background = Brushes.Transparent };
+        Grid.SetColumn(texto, 1);
+        linha.Children.Add(caixa);
+        linha.Children.Add(texto);
+        return linha;
     }
 
     private static NumericUpDown Numero(double valor, double min, double max, double passo, Action<double> mudou, string formato = "0.#")

@@ -70,6 +70,7 @@ public static class Atalhos
             new("paleta", "Paleta de comandos", "LTerm"),
             new("configuracoes", "Configurações", "LTerm"),
             new("abrirArquivoDeConfiguracoes", "Abrir o configuracoes.json", "LTerm"),
+            new("procurarAtualizacao", "Procurar atualização", "LTerm"),
         };
         for (var i = 1; i <= 9; i++) c.Add(new($"irParaAba:{i}", $"Ir para a aba {i}", "Abas"));
         for (var i = 1; i <= 9; i++) c.Add(new($"novaAbaPerfil:{i}", $"Nova aba com o perfil {i}", "Abas"));

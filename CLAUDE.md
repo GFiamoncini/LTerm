@@ -15,8 +15,23 @@ dotnet build                                  # compila
 dotnet test                                   # xUnit + Avalonia.Headless (bash de verdade nos painéis)
 LTERM_FOTOS=/tmp/fotos dotnet test            # grava as fotos das telas, para conferir o visual
 dotnet run --project src/LTerm -- --separado  # abre (uma janela de verdade no desktop: avise antes)
-./publicar.sh                                 # instala em ~/.local/opt/LTerm + atalho no menu
+./publicar.sh                                 # compila, carimba a versão pelas tags e instala
+./publicar.sh --release                       # instala a última release do GitHub, sem compilar
 ```
+
+## Versão, release e atualização
+
+A versão vem **só das tags** `1.0.0.N` (nada de `<Version>` no Directory.Build.props): o workflow e o
+`publicar.sh` passam `VersionPrefix`/`VersionSuffix` (a última tag e `dev.N` fora dela; `0.0.0.0-dev.N`
+antes da primeira). `Servicos/Atualizador.VersaoPublicada` só aceita quatro números: build sem carimbo é
+"build local" e não procura atualização. Push de tag gera a Release com `LTerm-<tag>-linux-x64` (o sufixo é
+como o app acha o arquivo); o texto sai da seção da tag no `NOTAS-DA-VERSAO.md` (escreva antes da tag). A
+esteira confere que o executável diz `LTerm <versão>`.
+
+A atualização (`Janelas/Atualizacao`): consulta diária (estado em `estado.json`), pílula na barra, troca por
+renomeação (`atual → .old`, apagado na abertura seguinte) **sem reiniciar** — um terminal não pode fechar os
+shells sozinho. Reiniciar é a pedido: solta o socket antes (o novo vira o servidor) e fecha as janelas. O
+caminho do executável é guardado no `Main` (depois da troca o /proc/self/exe aponta para o `.old`).
 
 `LTERM_HOME` troca a pasta da configuração, do estado e do socket (os testes põem numa temporária, pelo
 `Isolamento` em `tests/LTerm.Testes/Base.cs`; não tire). Teste de janela não abre nada na tela.
@@ -60,6 +75,13 @@ dotnet run --project src/LTerm -- --separado  # abre (uma janela de verdade no d
   no modo clássico manda `\r;` para Shift+Enter).
 - **Testes headless:** `DispatcherTimer` só dispara com o laço girando (`Esperar.Ate` usa `MainLoop`), e
   o `KeyRelease` numa janela que a tecla fechou estoura.
+- **`ScrollViewer.Padding` não serve para folga:** o `ScrollContentPresenter` mede o conteúdo sem descontar
+  o Padding (só desconta ao arrumar), e o que coubesse na diferença passava da borda em vez de quebrar
+  linha. Folga é `Margin` do conteúdo. E o conteúdo do `CheckBox` do Fluent não quebra linha direito:
+  `Marcar` põe o texto ao lado.
+- **Painel sem `Background` não recebe clique no vazio** (a barra das Configurações não arrastava).
+- **`Progress<T>` entrega depois:** o último aviso pode chegar depois do fim da tarefa (a pílula ficava em
+  "Baixando… 100%"); ignore avisos fora da tarefa.
 - Git em `/mnt/3C0CEC910CEC478A` (NTFS) precisa de `safe.directory` e `core.filemode=false`. Nunca
   commitar sem pedido; commits só em repositório da conta GFiamoncini.
 

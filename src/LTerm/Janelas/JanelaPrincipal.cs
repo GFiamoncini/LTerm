@@ -25,6 +25,7 @@ public sealed partial class JanelaPrincipal : Window
     private readonly Panel _conteudo = new();
     private readonly Paleta _paleta;
     private readonly Border _aviso;
+    private Button _pilula = null!;
     private Aba? _ativa;
     private bool _podeFechar;
 
@@ -73,6 +74,21 @@ public sealed partial class JanelaPrincipal : Window
             DevolverFoco();
         };
         MostrarAviso();
+        Atualizacao.Mudou += MostrarPilula;
+        Closed += (_, _) => Atualizacao.Mudou -= MostrarPilula;
+        MostrarPilula();
+    }
+
+    internal Button Pilula => _pilula;
+
+    private void MostrarPilula()
+    {
+        var texto = Atualizacao.Pilula;
+        _pilula.IsVisible = texto is not null;
+        _pilula.Content = texto;
+        ToolTip.SetTip(_pilula, Atualizacao.Instalada is not null
+            ? "A versão nova já está instalada: vale quando o LTerm abrir de novo. Clique para reiniciar agora."
+            : "Clique para baixar e instalar (os terminais abertos continuam).");
     }
 
     private Control MontarBarra()
@@ -110,6 +126,13 @@ public sealed partial class JanelaPrincipal : Window
             DockPanel.SetDock(b, Dock.Left);
             barra.Children.Add(b);
         }
+
+        // a pílula da atualização: aparece só com versão nova (ou instalada, esperando reiniciar)
+        _pilula = new Button { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Focusable = false, IsVisible = false };
+        _pilula.Classes.Add("pilula");
+        _pilula.Click += (_, _) => _ = Atualizacao.Agir(this);
+        DockPanel.SetDock(_pilula, Dock.Left);
+        barra.Children.Add(_pilula);
 
         // o resto da barra arrasta a janela; dois cliques maximizam
         var vazio = new Border { Background = Brushes.Transparent };

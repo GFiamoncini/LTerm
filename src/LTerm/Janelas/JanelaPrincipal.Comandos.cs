@@ -161,6 +161,7 @@ public sealed partial class JanelaPrincipal
             case "paleta": _paleta.Abrir(Paleta.Itens(this)); break;
             case "configuracoes": JanelaDeConfiguracoes.Abrir(this); break;
             case "abrirArquivoDeConfiguracoes": AbrirArquivoDeConfiguracoes(); break;
+            case "procurarAtualizacao": _ = ProcurarAtualizacao(); break;
             default:
                 if (comando.StartsWith("irParaAba:", StringComparison.Ordinal) && int.TryParse(comando[10..], out var n)
                     && n >= 1 && n <= _abas.Count)
@@ -212,6 +213,13 @@ public sealed partial class JanelaPrincipal
         if (!escolheu) return;
         aba.Cor = cor;
         Faixa.Atualizar(aba);
+    }
+
+    private async Task ProcurarAtualizacao()
+    {
+        var resposta = await Atualizacao.Verificar(pedida: true);
+        if (Atualizacao.Disponivel is not null) await Atualizacao.Agir(this);
+        else await Dialogos.Confirmar(this, "Atualização", resposta, "OK", perigo: false);
     }
 
     private static void AbrirArquivoDeConfiguracoes()

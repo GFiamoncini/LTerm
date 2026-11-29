@@ -25,6 +25,7 @@ public sealed class App : Application
             Gerenciador.Iniciar();
             Instancia.Servir(Gerenciador.Atender);
             Gerenciador.NovaJanela(PedidoInicial);
+            Atualizacao.Iniciar();
             desktop.Exit += (_, _) => Instancia.Parar();
             // o SIGTERM (o logout, um kill) não passa pelo Exit: o socket ficaria para trás
             _sinal = System.Runtime.InteropServices.PosixSignalRegistration.Create(

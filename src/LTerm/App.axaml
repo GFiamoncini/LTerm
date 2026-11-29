@@ -85,6 +85,22 @@
       <Setter Property="Background" Value="{DynamicResource DestaqueSuave}" />
     </Style>
 
+    <!-- a pílula da atualização, na barra de título -->
+    <Style Selector="Button.pilula">
+      <Setter Property="Background" Value="{DynamicResource DestaqueSuave}" />
+      <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Destaque}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="10,2" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.pilula:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Destaque}" />
+      <Setter Property="Foreground" Value="#101010" />
+    </Style>
+
     <Style Selector="MenuItem">
       <Setter Property="Padding" Value="10,5" />
       <Setter Property="FontSize" Value="13" />

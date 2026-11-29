@@ -7,11 +7,31 @@ Avalonia 11.3, com o motor VT do [XTerm.NET](https://github.com/tomlm/XTerm.NET)
 ## Instalar
 
 ```bash
-./publicar.sh            # ~/.local/opt/LTerm, o comando "lterm" e o atalho no menu
+./publicar.sh --release  # baixa a última release e instala: ~/.local/opt/LTerm, "lterm" e o atalho no menu
+./publicar.sh            # ou compila daqui (precisa do .NET SDK 10)
 ```
 
-Precisa do .NET SDK 10 só para compilar (o executável é autocontido). Para atualizar, rode de novo e
-**feche todas as janelas do LTerm**: é um processo só, e abrir com ele aberto só abre uma janela no antigo.
+O executável é autocontido (não precisa de .NET instalado). Depois de instalado, ele se atualiza sozinho.
+
+## Atualização
+
+Uma vez por dia o LTerm consulta a última release do GitHub. Havendo versão nova, aparece uma pílula na
+barra das abas ("Atualização 1.0.0.N"): o clique baixa e troca o executável **sem fechar os terminais**, e a
+versão nova vale quando o LTerm abrir de novo. A pílula passa a "Reiniciar para a 1.0.0.N", que reabre na
+hora (fechando os terminais, depois de confirmar). Também em Configurações → Sobre e na paleta ("Procurar
+atualização"). O LTerm é um processo só: a versão nova entra quando **todas** as janelas fecharem.
+
+### Publicar uma versão
+
+O workflow (`.github/workflows/build.yml`) compila e testa a cada push na `main` (o executável fica como
+artefato por 30 dias). Para lançar:
+
+1. escreva a seção `## 1.0.0.N — data` no topo do `NOTAS-DA-VERSAO.md` (vira o texto da release);
+2. `git tag 1.0.0.N && git push origin 1.0.0.N`.
+
+O build da tag cria a Release com `LTerm-1.0.0.N-linux-x64`, de onde os LTerm instalados se atualizam. A
+versão vem só das tags (fora delas, "última tag + dev.N"); build sem carimbo é "build local" e não se
+atualiza.
 
 ## Usar
 

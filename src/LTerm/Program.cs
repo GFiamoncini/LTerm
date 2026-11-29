@@ -25,6 +25,8 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // guardado já: depois de uma atualização o /proc/self/exe aponta para o ".old"
+        Servicos.Atualizador.Executavel = Environment.ProcessPath;
         var (pedido, separado, sair) = Ler(args, Environment.CurrentDirectory);
         if (sair is not null)
         {
@@ -52,7 +54,7 @@ internal static class Program
             switch (a)
             {
                 case "-h" or "--help": return (new Pedido(), false, Ajuda);
-                case "--version": return (new Pedido(), false, "LTerm " + (typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "?"));
+                case "--version": return (new Pedido(), false, "LTerm " + (Servicos.Atualizador.VersaoEmUso is { Length: > 0 } v ? v : "(build local)"));
                 case "-d" or "--pasta" or "--working-directory": pasta = Proximo(); break;
                 case "-p" or "--perfil": perfil = Proximo(); break;
                 case "-t" or "--titulo" or "--title": titulo = Proximo(); break;

@@ -7,6 +7,8 @@ using LTerm.Janelas;
 
 [assembly: AvaloniaTestApplication(typeof(LTerm.Testes.AppDeTeste))]
 [assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
+// os testes são do Linux (pty, /proc, modo dos arquivos)
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
 
 namespace LTerm.Testes;
 

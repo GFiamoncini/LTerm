@@ -1,6 +1,8 @@
 # Notas da versão
 
-## 0.1.0 — 29/11/2026
+A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
+
+## 1.0.0.1 — 29/11/2026
 
 Primeira versão.
 
@@ -15,3 +17,5 @@ Primeira versão.
   colorido, links (OSC 8 e endereços no texto) com Ctrl+clique.
 - Protocolo de teclado do kitty (o Shift+Enter do Claude Code), colagem protegida, mouse nos programas.
 - Confirma antes de fechar um terminal com comando rodando.
+- Atualiza sozinho pela release do GitHub: a pílula na barra avisa, o clique instala sem fechar os
+  terminais, e a versão nova vale quando o LTerm abrir de novo (ou ao reiniciar pela pílula).

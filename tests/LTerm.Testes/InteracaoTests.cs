@@ -134,6 +134,50 @@ public class InteracaoTests(ITestOutputHelper saida) : IDisposable
     }
 
     [AvaloniaFact]
+    public void AsConfiguracoesArrastamRolamECabemNaLargura()
+    {
+        var j = Abrir();
+        j.Executar("configuracoes");
+        Esperar.Um(80);
+        var tela = JanelaDeConfiguracoes.Aberta!;
+
+        // o meio da barra de título é dela (e arrasta a janela), não da moldura de trás
+        var noMeio = tela.InputHitTest(new Point(tela.Bounds.Width / 2, 18)) as Visual;
+        Assert.NotNull(noMeio);
+        Assert.Contains(noMeio!.GetSelfAndVisualAncestors(), v => v is DockPanel d && d.Height == JanelaPrincipal.AlturaDaBarra);
+
+        // sem rolagem para os lados: cada página cabe na largura, quebrando linha, e rola até o fim
+        Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, tela.Rolagem.HorizontalScrollBarVisibility);
+        Assert.False(tela.Rolagem.AllowAutoHide);
+        var secoes = tela.GetVisualDescendants().OfType<ListBox>().First();
+        for (var i = 0; i < 5; i++)
+        {
+            secoes.SelectedIndex = i;
+            Esperar.Um(30);
+            var pagina = (Control)((ContentControl)tela.Rolagem.Content!).Content!;
+            // o interior de uma caixa de texto rola dentro dela (a lista de fontes é comprida): não conta
+            foreach (var c in pagina.GetVisualDescendants().OfType<Control>()
+                         .Where(c => c.IsEffectivelyVisible && !c.GetVisualAncestors().TakeWhile(a => a != pagina).Any(a => a is TextBox)))
+            {
+                var direita = c.TranslatePoint(new Point(c.Bounds.Width, 0), pagina)!.Value.X;
+                Assert.True(direita <= pagina.Bounds.Width + 0.5, $"página {i}: {c.GetType().Name} {(c as TextBlock)?.Text} passa da borda ({direita:F0} > {pagina.Bounds.Width:F0}); dentro de {string.Join(" < ", c.GetVisualAncestors().TakeWhile(a => a != pagina).Select(a => a.GetType().Name))}");
+            }
+            if (i < 4) Assert.True(tela.Rolagem.Extent.Height > tela.Rolagem.Viewport.Height, $"página {i} cabe sem rolar? então o teste não pega nada");
+        }
+
+        // a roda em cima de um campo de número rola a página, não muda o valor
+        secoes.SelectedIndex = 0;
+        Esperar.Um(30);
+        var numero = tela.GetVisualDescendants().OfType<NumericUpDown>().First();
+        var valor = numero.Value;
+        tela.MouseWheel(numero.TranslatePoint(new Point(20, numero.Bounds.Height / 2), tela)!.Value, new Vector(0, -1));
+        Esperar.Um(30);
+        Assert.Equal(valor, numero.Value);
+        Assert.True(tela.Rolagem.Offset.Y > 0);
+        tela.Close();
+    }
+
+    [AvaloniaFact]
     public void MudarOArquivoAMaoValeNaHora()
     {
         Isolamento.Config();
@@ -217,6 +261,8 @@ public class InteracaoTests(ITestOutputHelper saida) : IDisposable
         for (var i = 0; i < muito.Length; i += Emulador.Sessao.Fatia)
             s.Alimentar(muito.AsSpan(i, Math.Min(Emulador.Sessao.Fatia, muito.Length - i)));
         saida.WriteLine($"{muito.Length / 1e6:F1} MB no motor em {cron.ElapsedMilliseconds} ms");
+        // na esteira do GitHub a máquina é outra (e dividida): lá só registra
+        if (Environment.GetEnvironmentVariable("CI") == "true") return;
         Assert.True(porQuadro < 16, $"{porQuadro:F1} ms por quadro");
         Assert.True(pior < 50, $"{pior:F1} ms por quadro no pior caso");
     }

@@ -48,6 +48,9 @@ public sealed class Configuracao
     /// <summary>A janela nova abre no tamanho da última fechada (guardado em estado.json, ao lado).</summary>
     public bool LembrarTamanho { get; set; } = true;
 
+    /// <summary>Procurar versão nova (uma vez por dia) e avisar na barra. Pedir na mão funciona sempre.</summary>
+    public bool AvisarAtualizacao { get; set; } = true;
+
     public List<Perfil> Perfis { get; set; } = [];
     public List<Esquema> Esquemas { get; set; } = [];
     public Dictionary<string, string?> Atalhos { get; set; } = [];
