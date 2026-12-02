@@ -179,6 +179,28 @@ public class JanelaTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void PrimeiraJanelaCentraEAProximaDesceUmDegrau()
+    {
+        // a nova não pode ser a "última ativa" dela mesma: ia para (0,0) + o degrau, no monitor da esquerda. E o
+        // tamanho lembrado (o encaixe do mosaico noutro monitor) é cortado na área útil: maior, o GNOME a tirava do LG
+        LTerm.Config.Estado.Alterar(e => { e.Largura = 4000; e.Altura = 3000; });
+        var primeira = Abrir();
+        Assert.Equal(WindowStartupLocation.CenterScreen, primeira.WindowStartupLocation);
+        var tela = primeira.Screens.Primary;
+        Assert.NotNull(tela);
+        var area = tela.WorkingArea;
+        Assert.True(area.Width / tela.Scaling < 4000 && area.Height / tela.Scaling < 3000, $"a tela do teste ({area}) já cabe 4000x3000");
+        Assert.True(primeira.Width <= area.Width / tela.Scaling && primeira.Height <= area.Height / tela.Scaling,
+            $"{primeira.Width}x{primeira.Height} não cabe em {area}");
+
+        var segunda = Gerenciador.NovaJanela(new Pedido { Pasta = "/tmp" });
+        Assert.Equal(WindowStartupLocation.Manual, segunda.WindowStartupLocation);
+        Assert.Equal(primeira.Position + new PixelPoint(36, 36), segunda.Position);
+        Assert.True(segunda.Position.Y + segunda.Height * tela.Scaling <= area.Bottom
+            && segunda.Position.X + segunda.Width * tela.Scaling <= area.Right, $"{segunda.Width}x{segunda.Height} passa de {area}");
+    }
+
+    [AvaloniaFact]
     public void FecharComComandoRodandoPerguntaAntes()
     {
         var j = Abrir();

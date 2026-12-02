@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using LTerm.Config;
 
@@ -125,6 +126,9 @@ public static class Gerenciador
 
     public static JanelaPrincipal NovaJanela(Pedido? pedido = null, Aba? aba = null, PixelPoint? onde = null)
     {
+        // a anterior antes de pôr a nova na lista: a nova nasce com AtivadaEm = agora e seria a "última ativa" dela
+        // mesma; toda janela ia para a própria posição (0,0) + o degrau, no monitor da esquerda
+        var anterior = UltimaAtiva;
         var j = new JanelaPrincipal();
         _janelas.Add(j);
         j.Closed += (_, _) =>
@@ -143,19 +147,43 @@ public static class Gerenciador
             j.WindowStartupLocation = WindowStartupLocation.Manual;
             j.Position = new PixelPoint(Math.Max(p.X - 120, 0), Math.Max(p.Y - 18, 0));
         }
-        else if (UltimaAtiva is { } outra && outra.WindowState == WindowState.Normal)
+        else if (anterior is { } outra && outra.WindowState == WindowState.Normal)
         {
             // um degrau para o lado da anterior, como os gerenciadores de janela fazem
             j.WindowStartupLocation = WindowStartupLocation.Manual;
             j.Position = outra.Position + new PixelPoint(36, 36);
+            Caber(j, j.Screens.ScreenFromPoint(j.Position), j.Position);
         }
-        else j.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        else
+        {
+            // O CenterScreen do Avalonia centra no monitor que contém a posição da janela, e antes de abrir ela está
+            // em (0,0): com o primário à direita, abria no monitor da esquerda. Posta no primário, centra nele.
+            if (j.Screens.Primary is { } principal)
+            {
+                Caber(j, principal, principal.WorkingArea.Position);
+                j.Position = principal.WorkingArea.Position;
+            }
+            j.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
 
         if (aba is not null) j.Adicionar(aba);
         else j.Atender(pedido ?? new Pedido());
         j.Show();
         j.Activate();
         return j;
+    }
+
+    /// <summary>
+    /// O tamanho lembrado pode ser de outro monitor (o encaixe do mosaico no notebook, 1912x1072). Mais alta que a área
+    /// útil do LG (1014, com o painel e a dock), a janela centrada nascia com o topo fora da tela e o GNOME a mandava
+    /// para o outro monitor. Daqui até o canto da área útil, sem passar do mínimo da janela.
+    /// </summary>
+    private static void Caber(Window j, Screen? tela, PixelPoint de)
+    {
+        if (tela is null) return;
+        var area = tela.WorkingArea;
+        j.Width = Math.Max(j.MinWidth, Math.Min(j.Width, (area.Right - Math.Max(de.X, area.X)) / tela.Scaling));
+        j.Height = Math.Max(j.MinHeight, Math.Min(j.Height, (area.Bottom - Math.Max(de.Y, area.Y)) / tela.Scaling));
     }
 
     /// <summary>
