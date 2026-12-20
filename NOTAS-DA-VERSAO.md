@@ -2,6 +2,16 @@
 
 A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
 
+## 1.0.0.3 — 20/12/2026
+
+- A janela nova abre no monitor primário. Antes ia para o monitor da esquerda, mesmo com o primário à
+  direita, e a "Nova janela" não descia o degrau a partir da anterior.
+- O tamanho lembrado é cortado para caber na área útil do monitor (sem o painel e a dock). Vindo de um
+  monitor maior, a janela nascia com o topo fora da tela e o GNOME a levava para o outro monitor.
+- As janelas novas abrem em cascata sem encolher: quando o degrau não cabe, a janela volta para o começo da
+  área útil. Se a anterior estiver fora da tela, a nova abre dentro dela.
+- O corte não muda o tamanho lembrado: uma janela fechada sem ser redimensionada mantém o tamanho de antes.
+
 ## 1.0.0.2 — 29/11/2026
 
 - A procura por versão nova não usa mais a API do GitHub: a cota dela, sem login, é de 60 consultas por hora
