@@ -178,26 +178,96 @@ public class JanelaTests : IDisposable
         Assert.Single(j.Abas);
     }
 
+    private static (PixelRect Area, double Escala) AreaUtil(Window j)
+    {
+        var tela = j.Screens.Primary;
+        Assert.NotNull(tela);
+        return (tela.WorkingArea, tela.Scaling);
+    }
+
+    private static PixelRect Lugar(Window j, double escala) =>
+        new(j.Position, PixelSize.FromSize(new Size(j.Width, j.Height), escala));
+
     [AvaloniaFact]
-    public void PrimeiraJanelaCentraEAProximaDesceUmDegrau()
+    public void PrimeiraJanelaCentraNoPrimarioECabeNaAreaUtil()
     {
         // a nova não pode ser a "última ativa" dela mesma: ia para (0,0) + o degrau, no monitor da esquerda. E o
         // tamanho lembrado (o encaixe do mosaico noutro monitor) é cortado na área útil: maior, o GNOME a tirava do LG
         LTerm.Config.Estado.Alterar(e => { e.Largura = 4000; e.Altura = 3000; });
         var primeira = Abrir();
         Assert.Equal(WindowStartupLocation.CenterScreen, primeira.WindowStartupLocation);
-        var tela = primeira.Screens.Primary;
-        Assert.NotNull(tela);
-        var area = tela.WorkingArea;
-        Assert.True(area.Width / tela.Scaling < 4000 && area.Height / tela.Scaling < 3000, $"a tela do teste ({area}) já cabe 4000x3000");
-        Assert.True(primeira.Width <= area.Width / tela.Scaling && primeira.Height <= area.Height / tela.Scaling,
-            $"{primeira.Width}x{primeira.Height} não cabe em {area}");
+        var (area, escala) = AreaUtil(primeira);
+        Assert.True(area.Width / escala < 4000 && area.Height / escala < 3000, $"a tela do teste ({area}) já cabe 4000x3000");
+        Assert.True(area.Contains(Lugar(primeira, escala)), $"{Lugar(primeira, escala)} não cabe em {area}");
+    }
 
+    [AvaloniaFact]
+    public void ProximaJanelaDesceUmDegrauDoMesmoTamanho()
+    {
+        LTerm.Config.Estado.Alterar(e => { e.Largura = 600; e.Altura = 400; });
+        var primeira = Abrir();
         var segunda = Gerenciador.NovaJanela(new Pedido { Pasta = "/tmp" });
         Assert.Equal(WindowStartupLocation.Manual, segunda.WindowStartupLocation);
         Assert.Equal(primeira.Position + new PixelPoint(36, 36), segunda.Position);
-        Assert.True(segunda.Position.Y + segunda.Height * tela.Scaling <= area.Bottom
-            && segunda.Position.X + segunda.Width * tela.Scaling <= area.Right, $"{segunda.Width}x{segunda.Height} passa de {area}");
+        Assert.Equal((600.0, 400.0), (segunda.Width, segunda.Height));
+    }
+
+    [AvaloniaFact]
+    public void CascataQueNaoCabeVoltaAoComecoDaAreaSemEncolher()
+    {
+        // o corte contava do degrau até a borda: cada janela nova saía 36 px mais baixa e, no mínimo da altura, passava
+        // do rodapé da área útil (o GNOME a levava para o outro monitor)
+        var primeira = Abrir();
+        var (area, escala) = AreaUtil(primeira);
+        // mais alta que a área útil e um pouco mais estreita: o degrau só cabe para o lado, e dá a volta
+        LTerm.Config.Estado.Alterar(e => { e.Largura = (area.Width - 100) / escala; e.Altura = 3000; });
+        var janelas = Enumerable.Range(0, 4).Select(_ => Gerenciador.NovaJanela(new Pedido { Pasta = "/tmp" })).ToList();
+        var anterior = primeira;
+        foreach (var j in janelas)
+        {
+            Assert.Equal((janelas[0].Width, janelas[0].Height), (j.Width, j.Height));
+            Assert.True(area.Contains(Lugar(j, escala)), $"{Lugar(j, escala)} passa de {area}");
+            Assert.NotEqual(anterior.Position, j.Position);
+            anterior = j;
+        }
+        Assert.Equal(area.Height / escala, janelas[0].Height, 3);
+        Assert.Contains(janelas, j => j.Position.X == area.X);
+    }
+
+    [AvaloniaFact]
+    public void AnteriorForaDaTelaTrazANovaParaDentro()
+    {
+        // o degrau fora de todos os monitores não dava tela para cortar: a nova abria fora, com o tamanho lembrado inteiro
+        LTerm.Config.Estado.Alterar(e => { e.Largura = 4000; e.Altura = 3000; });
+        var primeira = Abrir();
+        var (area, escala) = AreaUtil(primeira);
+        primeira.Position = new PixelPoint(area.X - 6000, area.Y + 50);
+        Esperar.Um(20);
+        var segunda = Gerenciador.NovaJanela(new Pedido { Pasta = "/tmp" });
+        Assert.True(area.Contains(Lugar(segunda, escala)), $"{Lugar(segunda, escala)} fora de {area}");
+    }
+
+    [AvaloniaFact]
+    public void OCorteNaoEncolheOTamanhoLembrado()
+    {
+        // gravado, o tamanho cortado encolhia a cada sessão (e o do outro monitor se perdia)
+        LTerm.Config.Estado.Alterar(e => { e.Largura = 4000; e.Altura = 3000; });
+        var j = Abrir();
+        Assert.True(j.Height < 3000);
+        j.FecharSemPerguntar();
+        Esperar.Um(20);
+        var estado = LTerm.Config.Estado.Ler();
+        Assert.Equal((4000.0, 3000.0), (estado.Largura, estado.Altura));
+
+        // mudada depois do corte, fica o tamanho novo
+        j = Abrir();
+        j.Width = 700;
+        j.Height = 450;
+        Assert.True(Esperar.Ate(() => j.Bounds.Size == new Size(700, 450)), $"a janela ficou em {j.Bounds.Size}");
+        j.FecharSemPerguntar();
+        Esperar.Um(20);
+        estado = LTerm.Config.Estado.Ler();
+        Assert.Equal((700.0, 450.0), (estado.Largura, estado.Altura));
     }
 
     [AvaloniaFact]

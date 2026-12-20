@@ -149,10 +149,17 @@ public static class Gerenciador
         }
         else if (anterior is { } outra && outra.WindowState == WindowState.Normal)
         {
-            // um degrau para o lado da anterior, como os gerenciadores de janela fazem
+            // um degrau para o lado da anterior, no monitor dela, como os gerenciadores de janela fazem. Com a anterior
+            // fora de todos os monitores (arrastada para fora, monitor desligado), o primário: sem monitor a janela não
+            // era cortada e abria fora da tela
+            var degrau = outra.Position + new PixelPoint(36, 36);
             j.WindowStartupLocation = WindowStartupLocation.Manual;
-            j.Position = outra.Position + new PixelPoint(36, 36);
-            Caber(j, j.Screens.ScreenFromPoint(j.Position), j.Position);
+            j.Position = degrau;
+            if ((j.Screens.ScreenFromWindow(outra) ?? j.Screens.ScreenFromPoint(degrau) ?? j.Screens.Primary) is { } tela)
+            {
+                Caber(j, tela);
+                j.Position = NaCascata(j, tela, degrau);
+            }
         }
         else
         {
@@ -160,7 +167,7 @@ public static class Gerenciador
             // em (0,0): com o primário à direita, abria no monitor da esquerda. Posta no primário, centra nele.
             if (j.Screens.Primary is { } principal)
             {
-                Caber(j, principal, principal.WorkingArea.Position);
+                Caber(j, principal);
                 j.Position = principal.WorkingArea.Position;
             }
             j.WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -176,14 +183,31 @@ public static class Gerenciador
     /// <summary>
     /// O tamanho lembrado pode ser de outro monitor (o encaixe do mosaico no notebook, 1912x1072). Mais alta que a área
     /// útil do LG (1014, com o painel e a dock), a janela centrada nascia com o topo fora da tela e o GNOME a mandava
-    /// para o outro monitor. Daqui até o canto da área útil, sem passar do mínimo da janela.
+    /// para o outro monitor. Cabe na área útil inteira, sem passar do mínimo da janela: cortada do degrau da cascata até
+    /// a borda, cada janela nova saía 36 px menor que a anterior. O tamanho de antes fica na janela, para o estado.json.
     /// </summary>
-    private static void Caber(Window j, Screen? tela, PixelPoint de)
+    private static void Caber(JanelaPrincipal j, Screen tela)
     {
-        if (tela is null) return;
         var area = tela.WorkingArea;
-        j.Width = Math.Max(j.MinWidth, Math.Min(j.Width, (area.Right - Math.Max(de.X, area.X)) / tela.Scaling));
-        j.Height = Math.Max(j.MinHeight, Math.Min(j.Height, (area.Bottom - Math.Max(de.Y, area.Y)) / tela.Scaling));
+        var pedido = new Size(j.Width, j.Height);
+        j.Width = Math.Max(j.MinWidth, Math.Min(j.Width, area.Width / tela.Scaling));
+        j.Height = Math.Max(j.MinHeight, Math.Min(j.Height, area.Height / tela.Scaling));
+        if (j.Width != pedido.Width || j.Height != pedido.Height) j.Corte = (pedido, new Size(j.Width, j.Height));
+    }
+
+    /// <summary>
+    /// O degrau, se a janela cabe nele. O eixo em que ela passaria da área útil (ou começaria antes dela) volta ao
+    /// começo da área, como a cascata dos gerenciadores de janela: a mais alta que a área segue o degrau só para o
+    /// lado, e a que veio de uma anterior fora da tela entra nela.
+    /// </summary>
+    private static PixelPoint NaCascata(Window j, Screen tela, PixelPoint degrau)
+    {
+        var area = tela.WorkingArea;
+        return new PixelPoint(
+            Eixo(degrau.X, (int)Math.Round(j.Width * tela.Scaling), area.X, area.Right),
+            Eixo(degrau.Y, (int)Math.Round(j.Height * tela.Scaling), area.Y, area.Bottom));
+
+        static int Eixo(int de, int tamanho, int inicio, int fim) => de < inicio || de + tamanho > fim ? inicio : de;
     }
 
     /// <summary>
@@ -228,10 +252,15 @@ public static class Gerenciador
     {
         // maximizada ou em tela cheia o tamanho não diz nada sobre a próxima janela
         if (j.WindowState != WindowState.Normal) return;
+        // cortada para caber no monitor e fechada sem mudar de tamanho: fica o que foi pedido. Gravado, o corte
+        // encolhia o tamanho lembrado a cada sessão (e o do outro monitor se perdia)
+        var tamanho = j.Bounds.Size;
+        if (j.Corte is { } corte && Math.Abs(tamanho.Width - corte.Cortado.Width) < 1 && Math.Abs(tamanho.Height - corte.Cortado.Height) < 1)
+            tamanho = corte.Pedido;
         Estado.Alterar(e =>
         {
-            e.Largura = j.Bounds.Width;
-            e.Altura = j.Bounds.Height;
+            e.Largura = tamanho.Width;
+            e.Altura = tamanho.Height;
         });
     }
 }

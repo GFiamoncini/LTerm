@@ -36,6 +36,9 @@ public sealed partial class JanelaPrincipal : Window
     public Painel? PainelAtivo => _ativa?.Ativo;
     public DateTime AtivadaEm { get; private set; } = DateTime.UtcNow;
 
+    /// <summary>O tamanho pedido e o que coube no monitor, se a janela nasceu cortada (o <see cref="Gerenciador"/> grava o pedido).</summary>
+    internal (Size Pedido, Size Cortado)? Corte { get; set; }
+
     public JanelaPrincipal()
     {
         Title = "LTerm";
