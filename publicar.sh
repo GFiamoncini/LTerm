@@ -42,16 +42,18 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 if [ "$release" = 1 ]; then
-    # a última release (o repositório é público: sem token)
-    url="$(curl -fsSL https://api.github.com/repos/GFiamoncini/LTerm/releases/latest | python3 -c '
-import json, sys
-fim = "-" + sys.argv[1]
-for a in json.load(sys.stdin).get("assets", []):
-    if a["name"].endswith(fim):
-        print(a["browser_download_url"]); break' "$rid")"
-    [ -n "$url" ] || { echo "A última release não tem o executável para $rid." >&2; exit 1; }
+    # a última release pela página, não pela API (como o app, em Servicos/Atualizador.cs): /releases/latest
+    # redireciona para /releases/tag/<tag>, e o executável tem endereço fixo. A API sem login tem cota de 60/h
+    # por IP, dividida com a rede toda; esgotada, o --release falhava
+    repo=https://github.com/GFiamoncini/LTerm
+    pagina="$(curl -fsS -o /dev/null -w '%{redirect_url}' "$repo/releases/latest")" || pagina=""
+    case "$pagina" in
+        "$repo"/releases/tag/?*) tag="${pagina##*/releases/tag/}" ;;
+        *) echo "Não achei a última release: $repo/releases/latest não levou a uma versão." >&2; exit 1 ;;
+    esac
+    url="$repo/releases/download/$tag/LTerm-$tag-$rid"
     echo "  baixando $url"
-    curl -fL --progress-bar -o "$tmp/LTerm" "$url"
+    curl -fL --progress-bar -o "$tmp/LTerm" "$url" || { echo "A release $tag não tem o executável para $rid." >&2; exit 1; }
 elif [ -n "$arquivo" ]; then
     [ -f "$arquivo" ] || { echo "não achei $arquivo" >&2; exit 1; }
     cp "$arquivo" "$tmp/LTerm"
