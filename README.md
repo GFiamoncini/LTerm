@@ -107,3 +107,7 @@ mesmo nome passa na frente do detectado.
 - Arrastar arquivo do Nautilus para o terminal não cola o caminho (o Avalonia 11 não recebe o XDND).
 - O clique do meio cola só o que foi selecionado no próprio LTerm, não a seleção primária de outros apps.
 - Sem ligaduras (a grade é célula a célula) e sem imagens (Sixel/Kitty) por enquanto.
+
+## Licença
+
+[GPL-3.0](LICENSE). O motor do terminal é o XTerm.NET (MIT).
