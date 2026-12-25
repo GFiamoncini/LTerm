@@ -2,6 +2,11 @@
 
 A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
 
+## 1.0.0.5 — 25/12/2026
+
+- O teclado numérico volta a digitar no zsh com o oh-my-zsh, que liga o "modo de aplicação" do teclado a cada
+  prompt: os números saíam como sequências que o shell ignora.
+
 ## 1.0.0.4 — 25/12/2026
 
 - A aba ficou no desenho da do Windows Terminal: contorno redondo que abre embaixo e emenda no terminal, o

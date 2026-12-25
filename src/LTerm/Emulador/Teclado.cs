@@ -47,7 +47,7 @@ public static class Teclado
                 return alt ? "\x1b " : null;
         }
 
-        if (Especial(key, motor.ApplicationKeypad) is { } x)
+        if (Especial(key) is { } x)
             return motor.GenerateKeyInput(x, xmods);
 
         if (ctrl && Controle(key, simbolo) is { } c)
@@ -87,7 +87,7 @@ public static class Teclado
         };
     }
 
-    private static XKey? Especial(Key key, bool tecladoNumerico) => key switch
+    private static XKey? Especial(Key key) => key switch
     {
         Key.Up => XKey.UpArrow,
         Key.Down => XKey.DownArrow,
@@ -100,13 +100,8 @@ public static class Teclado
         Key.Insert => XKey.Insert,
         Key.Delete => XKey.Delete,
         >= Key.F1 and <= Key.F20 => XKey.F1 + (key - Key.F1),
-        // o teclado numérico só fala diferente no modo de aplicação; fora dele é texto
-        >= Key.NumPad0 and <= Key.NumPad9 when tecladoNumerico => XKey.Keypad0 + (key - Key.NumPad0),
-        Key.Decimal when tecladoNumerico => XKey.KeypadDecimal,
-        Key.Divide when tecladoNumerico => XKey.KeypadDivide,
-        Key.Multiply when tecladoNumerico => XKey.KeypadMultiply,
-        Key.Subtract when tecladoNumerico => XKey.KeypadSubtract,
-        Key.Add when tecladoNumerico => XKey.KeypadAdd,
+        // o teclado numérico fica de fora, mesmo no modo de aplicação (o oh-my-zsh o liga a cada prompt): com
+        // NumLock é texto, como no xterm e no VTE; sem ele já chega como seta, Home, End…
         _ => null,
     };
 

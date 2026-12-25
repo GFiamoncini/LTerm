@@ -71,6 +71,17 @@ public class TecladoTests
     }
 
     [Fact]
+    public void TecladoNumericoETextoMesmoNoModoDeAplicacao()
+    {
+        var m = NovoMotor();
+        m.Write("\x1b[?1h\x1b="); // o smkx, que o oh-my-zsh manda a cada prompt
+        Assert.True(m.ApplicationKeypad);
+        for (var k = Key.NumPad0; k <= Key.NumPad9; k++) Assert.Null(T(m, k, KeyModifiers.None, (k - Key.NumPad0).ToString()));
+        foreach (var (k, s) in new[] { (Key.Decimal, ","), (Key.Divide, "/"), (Key.Multiply, "*"), (Key.Subtract, "-"), (Key.Add, "+") })
+            Assert.Null(T(m, k, KeyModifiers.None, s));
+    }
+
+    [Fact]
     public void NoProtocoloDoKittyOShiftEnterQuebraALinha()
     {
         var m = NovoMotor();
