@@ -2,6 +2,14 @@
 
 A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
 
+## 1.0.0.4 — 25/12/2026
+
+- A aba ficou no desenho da do Windows Terminal: contorno redondo que abre embaixo e emenda no terminal, o
+  ícone do perfil numa placa colorida e um divisor entre as abas apagadas. No fundo preto, a faixa das abas
+  ficou mais clara, para a aba ativa aparecer.
+- Na dock e no menu o nome é "Terminal" (a busca ainda acha por "lterm"). O nome vem do atalho, que só o
+  `publicar.sh` grava: quem atualiza pelo aplicativo precisa rodar o `./publicar.sh --release` uma vez.
+
 ## 1.0.0.3 — 20/12/2026
 
 - A janela nova abre no monitor primário. Antes ia para o monitor da esquerda, mesmo com o primário à

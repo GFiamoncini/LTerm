@@ -125,7 +125,9 @@ public sealed partial class JanelaPrincipal : Window
         seta.Click += (_, _) => MenuNovo(seta);
         foreach (var b in new[] { mais, seta })
         {
-            b.VerticalAlignment = VerticalAlignment.Center;
+            // no meio das abas, que ficam encostadas embaixo, e não no da barra
+            b.VerticalAlignment = VerticalAlignment.Bottom;
+            b.Margin = new Thickness(b.Margin.Left, 0, 0, (FaixaDeAbas.Altura - b.Height) / 2);
             DockPanel.SetDock(b, Dock.Left);
             barra.Children.Add(b);
         }

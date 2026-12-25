@@ -32,17 +32,24 @@
     <Style Selector="Border.aba">
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="Border.aba:pointerover">
-      <Setter Property="Background" Value="{DynamicResource FundoSobOMouse}" />
+    <Style Selector="Border.aba:pointerover Path.forma">
+      <Setter Property="Fill" Value="{DynamicResource FundoSobOMouse}" />
     </Style>
-    <Style Selector="Border.aba.ativa">
-      <Setter Property="Background" Value="{DynamicResource FundoDaAbaAtiva}" />
+    <Style Selector="Border.aba.ativa Path.forma">
+      <Setter Property="Fill" Value="{DynamicResource FundoDaAbaAtiva}" />
+    </Style>
+    <Style Selector="Border.aba Border.simbolo">
+      <Setter Property="Background" Value="{DynamicResource Destaque}" />
     </Style>
     <Style Selector="Border.aba TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource TextoApagado}" />
     </Style>
     <Style Selector="Border.aba.ativa TextBlock, Border.aba:pointerover TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+    </Style>
+    <Style Selector="Border.aba Border.simbolo TextBlock, Border.aba.ativa Border.simbolo TextBlock, Border.aba:pointerover Border.simbolo TextBlock">
+      <Setter Property="Foreground" Value="#101010" />
+      <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="Border.aba Button.fecharAba">
       <Setter Property="Opacity" Value="0" />

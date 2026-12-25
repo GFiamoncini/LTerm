@@ -20,7 +20,7 @@ public static class Tema
         var escuro = Luminancia(fundo) < 0.5;
         // no preto puro (o AMOLED) a faixa clareia um pouco; nos outros, escurece
         var faixa = escuro
-            ? (Luminancia(fundo) < 0.03 ? Misturar(fundo, texto, 0.07) : Misturar(fundo, Colors.Black, 0.3))
+            ? (Luminancia(fundo) < 0.03 ? Misturar(fundo, texto, 0.13) : Misturar(fundo, Colors.Black, 0.3))
             : Misturar(fundo, Colors.Black, 0.07);
         var alfa = (byte)Math.Round(255 * Math.Clamp(opacidade, 0.2, 1));
         var destaque = e.CorAnsi(escuro ? 12 : 4);

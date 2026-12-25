@@ -94,14 +94,14 @@ cp "$raiz/src/LTerm/Assets/lterm.svg" "$dados/icons/hicolor/scalable/apps/lterm.
 cat > "$dados/applications/lterm.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=LTerm
+Name=Terminal
 GenericName=Terminal
 Comment=Terminal com abas, divisões e várias janelas
 Exec="$destino/LTerm"
 Icon=lterm
 Terminal=false
 Categories=System;TerminalEmulator;
-Keywords=shell;prompt;command;commandline;terminal;console;
+Keywords=lterm;shell;prompt;command;commandline;terminal;console;
 StartupWMClass=LTerm
 StartupNotify=false
 Actions=nova-janela;nova-aba;

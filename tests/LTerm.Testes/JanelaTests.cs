@@ -160,6 +160,9 @@ public class JanelaTests : IDisposable
         var segunda = j.AbaAtiva!;
         Tecla(j, Key.PageDown, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.PageDown);
         Assert.Equal(segunda, j.Abas[2]);
+        // o divisor só aparece entre as duas apagadas (a ativa é a última)
+        var divisores = j.Faixa.Children.Cast<FaixaDeAbas.Botao>().ToDictionary(b => b.Aba, b => ((Panel)b.Child!).Children[1].IsVisible);
+        Assert.Equal([true, false, false], j.Abas.Select(a => divisores[a]));
         Foto(j, "3-tres-abas");
 
         var pid = segunda.Ativo.Sessao.Pid;
