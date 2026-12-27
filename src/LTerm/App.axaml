@@ -82,14 +82,100 @@
       <Setter Property="Opacity" Value="0.9" />
     </Style>
 
-    <!-- a paleta e a lista de seções: itens baixos, seleção no tom de destaque -->
-    <Style Selector="ListBox.paleta ListBoxItem, ListBox.secoes ListBoxItem">
+    <!-- a paleta: itens baixos, seleção no tom de destaque -->
+    <Style Selector="ListBox.paleta ListBoxItem">
       <Setter Property="Padding" Value="10,6" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="MinHeight" Value="30" />
     </Style>
-    <Style Selector="ListBox.paleta ListBoxItem:selected /template/ ContentPresenter, ListBox.secoes ListBoxItem:selected /template/ ContentPresenter">
+    <Style Selector="ListBox.paleta ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource DestaqueSuave}" />
+    </Style>
+
+    <!-- as Configurações, no desenho do LNotas: seções à esquerda, a página num cartão, escolhas em pílulas -->
+    <Style Selector="ListBox.secoes">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.secoes ListBoxItem">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Margin" Value="0,0,8,1" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="ListBox.secoes ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FundoSobOMouse}" />
+    </Style>
+    <Style Selector="ListBox.secoes ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Borda}" />
+    </Style>
+    <Style Selector="Border.cartao">
+      <Setter Property="Background" Value="{DynamicResource FundoDaJanela}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.caixa">
+      <Setter Property="Background" Value="{DynamicResource FundoDoTerminal}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Borda}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="4" />
+    </Style>
+    <Style Selector="Border.caixa ListBoxItem">
+      <Setter Property="Margin" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.cartao TextBox, Border.cartao ComboBox, Border.cartao ButtonSpinner">
+      <Setter Property="Background" Value="{DynamicResource FundoDoTerminal}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Borda}" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="Border.cartao TextBox:pointerover /template/ Border#PART_BorderElement, Border.cartao TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource FundoDoTerminal}" />
+    </Style>
+    <Style Selector="Border.modos">
+      <Setter Property="BorderBrush" Value="{DynamicResource Borda}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="13" />
+      <Setter Property="Padding" Value="1" />
+    </Style>
+    <Style Selector="Button.modo">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Padding" Value="11,0" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource TextoApagado}" />
+    </Style>
+    <Style Selector="Button.modo:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FundoSobOMouse}" />
+      <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+    </Style>
+    <Style Selector="Button.modo.ativo /template/ ContentPresenter, Button.modo.ativo:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Borda}" />
+      <Setter Property="Foreground" Value="{DynamicResource Destaque}" />
+    </Style>
+    <!-- a barra de rolagem fina e sem setas, sempre à vista -->
+    <Style Selector="Border.cartao ScrollBar:vertical">
+      <Setter Property="Width" Value="9" />
+      <Setter Property="MinWidth" Value="9" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.cartao ScrollBar /template/ RepeatButton#PART_LineUpButton, Border.cartao ScrollBar /template/ RepeatButton#PART_LineDownButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.cartao ScrollBar /template/ Border">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.cartao ScrollBar /template/ Thumb">
+      <Setter Property="Background" Value="{DynamicResource Borda}" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
+    <Style Selector="Border.cartao ScrollBar:pointerover /template/ Thumb">
+      <Setter Property="Background" Value="{DynamicResource TextoApagado}" />
     </Style>
 
     <!-- a pílula da atualização, na barra de título -->

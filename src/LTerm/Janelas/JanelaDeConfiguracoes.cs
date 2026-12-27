@@ -13,6 +13,8 @@ namespace LTerm.Janelas;
 /// <summary>
 /// As configurações (Ctrl+,). Cada mudança vale na hora, em todas as janelas, e vai para o mesmo
 /// configuracoes.json que dá para editar à mão (o que esta tela não mostra, como os atalhos, fica lá).
+/// O desenho é o das Configurações do LNotas (seções com ícone, a página num cartão, escolhas em pílulas),
+/// com as cores do esquema: a janela no fundo do terminal (o preto) e o cartão no tom da faixa das abas.
 /// </summary>
 public sealed class JanelaDeConfiguracoes : Window
 {
@@ -21,6 +23,12 @@ public sealed class JanelaDeConfiguracoes : Window
     /// <summary>A tela aberta agora, se há uma (é uma só).</summary>
     internal static JanelaDeConfiguracoes? Aberta => _aberta;
     private bool _montando;
+
+    private static readonly (string Nome, string Icone)[] Secoes =
+    [
+        ("Aparência", Icones.Paleta), ("Comportamento", Icones.Ajustes), ("Perfis", Icones.Terminal),
+        ("Atalhos", Icones.Teclado), ("Sobre", Icones.Info),
+    ];
 
     internal ScrollViewer Rolagem { get; }
     private readonly ContentControl _pagina = new();
@@ -43,17 +51,14 @@ public sealed class JanelaDeConfiguracoes : Window
         Title = "Configurações do LTerm";
         Width = 780;
         Height = 600;
-        MinWidth = 560;
-        MinHeight = 400;
+        MinWidth = 640;
+        MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _secoes = new ListBox
         {
-            ItemsSource = new[] { "Aparência", "Comportamento", "Perfis", "Atalhos", "Sobre" },
+            ItemsSource = Secoes.Select(x => ItemDaSecao(x.Nome, x.Icone)).ToList(),
             SelectedIndex = 0,
-            Width = 170,
-            Background = Brushes.Transparent,
-            Margin = new Thickness(8, 4, 0, 8),
         };
         _secoes.Classes.Add("secoes");
         _secoes.SelectionChanged += (_, _) => Mostrar();
@@ -62,8 +67,7 @@ public sealed class JanelaDeConfiguracoes : Window
         titulo.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Texto"));
         // com fundo: sem ele, o clique no vazio da barra não chega nela (só no texto e no botão), e a
         // janela não arrastava
-        var barra = new DockPanel { Height = JanelaPrincipal.AlturaDaBarra };
-        barra.Bind(DockPanel.BackgroundProperty, new DynamicResourceExtension("FundoDaJanela"));
+        var barra = new DockPanel { Height = JanelaPrincipal.AlturaDaBarra, Background = Brushes.Transparent };
         var (esq, dir) = BotoesDoGnome.Layout();
         var botoes = esq.Concat(dir).Where(b => b == "close").ToList();
         if (botoes.Count > 0)
@@ -84,9 +88,9 @@ public sealed class JanelaDeConfiguracoes : Window
         // a largura presa à da janela: o conteúdo quebra linha em vez de passar da borda (e sumir). A barra
         // sempre inteira, não o fio do Fluent que só aparece com o mouse em cima
         // a folga vai como margem da página, não como Padding da rolagem: o ScrollContentPresenter mede o
-        // conteúdo sem descontar o Padding (e só desconta ao arrumar), então o que coubesse nos 44 px de
+        // conteúdo sem descontar o Padding (e só desconta ao arrumar), então o que coubesse na
         // diferença passava da borda em vez de quebrar linha
-        _pagina.Margin = new Thickness(20, 8, 24, 20);
+        _pagina.Margin = new Thickness(26, 22, 26, 26);
         Rolagem = new ScrollViewer
         {
             Content = _pagina,
@@ -94,13 +98,26 @@ public sealed class JanelaDeConfiguracoes : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             AllowAutoHide = false,
         };
-        var rolagem = Rolagem;
+        var cartao = new Border { Child = Rolagem };
+        cartao.Classes.Add("cartao");
+        var fechar = new Button { Content = "Fechar", MinWidth = 84, HorizontalAlignment = HorizontalAlignment.Right, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
+        fechar.Classes.Add("primario");
+        fechar.Click += (_, _) => Close();
+        var grade = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("190,*"),
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            Margin = new Thickness(10, 4, 12, 12),
+            Children = { _secoes, cartao, fechar },
+        };
+        Grid.SetColumn(cartao, 1);
+        Grid.SetRow(fechar, 1);
+        Grid.SetColumn(fechar, 1);
         var corpo = new DockPanel();
+        corpo.Bind(DockPanel.BackgroundProperty, new DynamicResourceExtension("FundoDoTerminal"));
         DockPanel.SetDock(barra, Dock.Top);
-        DockPanel.SetDock(_secoes, Dock.Left);
         corpo.Children.Add(barra);
-        corpo.Children.Add(_secoes);
-        corpo.Children.Add(rolagem);
+        corpo.Children.Add(grade);
         Content = new Moldura(this, corpo);
 
         Gerenciador.ConfigMudou += AoMudar;
@@ -162,7 +179,6 @@ public sealed class JanelaDeConfiguracoes : Window
             ItemsSource = Fontes.Monoespacadas(),
             FilterMode = AutoCompleteFilterMode.ContainsOrdinal,
             MinimumPrefixLength = 0,
-            Width = 460,
         };
         fonte.LostFocus += (_, _) => Gravar(x => x.Fonte = string.IsNullOrWhiteSpace(fonte.Text) ? Configuracao.FontePadrao : fonte.Text!);
         fonte.KeyDown += (_, e) =>
@@ -185,7 +201,7 @@ public sealed class JanelaDeConfiguracoes : Window
         opacidade.ValueChanged += (_, e) => Gravar(x => x.Opacidade = e.NewValue);
         p.Children.Add(Campo("Opacidade do fundo", opacidade));
 
-        p.Children.Add(Campo("Cursor", Escolha(["barra", "bloco", "sublinhado"], ["Barra", "Bloco", "Sublinhado"], c.Cursor, v => Gravar(x => x.Cursor = v)),
+        p.Children.Add(Campo("Cursor", Opcoes([("barra", "Barra"), ("bloco", "Bloco"), ("sublinhado", "Sublinhado")], c.Cursor, v => Gravar(x => x.Cursor = v)),
             "O programa pode pedir outro (o vim no modo de inserção, por exemplo); vale o dele."));
         p.Children.Add(Marcar("O cursor pisca", c.CursorPisca, v => Gravar(x => x.CursorPisca = v)));
         p.Children.Add(Campo("Margem interna", Numero(c.Margem, 0, 64, 1, v => Gravar(x => x.Margem = v))));
@@ -202,11 +218,11 @@ public sealed class JanelaDeConfiguracoes : Window
         p.Children.Add(Marcar("Aba nova e divisão abrem na pasta do painel atual", c.HerdarPasta, v => Gravar(x => x.HerdarPasta = v)));
         p.Children.Add(Marcar("Copiar ao selecionar", c.CopiarAoSelecionar, v => Gravar(x => x.CopiarAoSelecionar = v)));
         p.Children.Add(Marcar("Ctrl+V cola (nos programas de tela cheia, como o vim, ele continua sendo do programa)", c.CtrlVCola, v => Gravar(x => x.CtrlVCola = v)));
-        p.Children.Add(Campo("Botão direito", Escolha(["menu", "copiarColar"], ["Abre o menu", "Copia a seleção ou cola"], c.BotaoDireito, v => Gravar(x => x.BotaoDireito = v))));
+        p.Children.Add(Campo("Botão direito", Opcoes([("menu", "Abre o menu"), ("copiarColar", "Copia a seleção ou cola")], c.BotaoDireito, v => Gravar(x => x.BotaoDireito = v))));
         p.Children.Add(Marcar("Confirmar antes de fechar um terminal com comando rodando", c.ConfirmarAoFechar, v => Gravar(x => x.ConfirmarAoFechar = v)));
         p.Children.Add(Marcar("Perguntar antes de colar várias linhas", c.AvisarColagemDeVariasLinhas, v => Gravar(x => x.AvisarColagemDeVariasLinhas = v)));
-        p.Children.Add(Campo("Quando o processo sai", Escolha(["semErro", "sempre", "nunca"], ["Fecha o painel, a não ser com erro", "Fecha o painel sempre", "Deixa o painel aberto"], c.FecharAoSair, v => Gravar(x => x.FecharAoSair = v))));
-        p.Children.Add(Campo("Sino", Escolha(["visual", "nenhum"], ["Pisca o painel e marca a aba", "Nada"], c.Sino, v => Gravar(x => x.Sino = v))));
+        p.Children.Add(Campo("O painel, quando o processo sai", Opcoes([("semErro", "Fecha, a não ser com erro"), ("sempre", "Fecha sempre"), ("nunca", "Fica aberto")], c.FecharAoSair, v => Gravar(x => x.FecharAoSair = v))));
+        p.Children.Add(Campo("Sino", Opcoes([("visual", "Pisca o painel e marca a aba"), ("nenhum", "Nada")], c.Sino, v => Gravar(x => x.Sino = v))));
         p.Children.Add(Campo("Linhas de histórico", Numero(c.Historico, 0, 1_000_000, 1000, v => Gravar(x => x.Historico = (int)v), "0"), "Vale para os terminais abertos daqui em diante."));
         p.Children.Add(Marcar("A janela nova abre no tamanho da última", c.LembrarTamanho, v => Gravar(x => x.LembrarTamanho = v)));
         return p;
@@ -216,8 +232,9 @@ public sealed class JanelaDeConfiguracoes : Window
     {
         var p = Pagina("Perfis");
         p.Children.Add(Dica("Os shells do /etc/shells entram sozinhos. Mudar um deles (ou criar um perfil) grava em \"perfis\" no configuracoes.json; o comando roda sem shell no meio, separado como no shell (aspas juntam)."));
-        var lista = new ListBox { Height = 150, ItemsSource = Gerenciador.Perfis.Select(x => $"{x.Icone}  {x.Nome}{(x.Oculto ? "  (oculto)" : "")}").ToList(), SelectedIndex = 0 };
-        var editor = new ContentControl();
+        var lista = new ListBox { MaxHeight = 330, ItemsSource = Gerenciador.Perfis.Select(x => $"{x.Icone}  {x.Nome}{(x.Oculto ? "  (oculto)" : "")}").ToList(), SelectedIndex = 0 };
+        lista.Classes.Add("secoes");
+        var editor = new ContentControl { Margin = new Thickness(18, 0, 0, 0) };
         void Editar()
         {
             var i = lista.SelectedIndex;
@@ -231,9 +248,12 @@ public sealed class JanelaDeConfiguracoes : Window
             Gravar(x => x.Perfis.Add(new Perfil { Nome = nome, Comando = Gerenciador.PerfilPadrao.Comando, Icone = "❯" }));
             Mostrar();
         };
-        p.Children.Add(lista);
-        p.Children.Add(novo);
-        p.Children.Add(editor);
+        var caixa = new Border { Child = lista };
+        caixa.Classes.Add("caixa");
+        var esquerda = new StackPanel { Spacing = 8, Children = { caixa, novo } };
+        var grade = new Grid { ColumnDefinitions = new ColumnDefinitions("160,*"), Children = { esquerda, editor } };
+        Grid.SetColumn(editor, 1);
+        p.Children.Add(grade);
         Editar();
         return p;
     }
@@ -241,7 +261,7 @@ public sealed class JanelaDeConfiguracoes : Window
     private Control EditorDePerfil(Perfil perfil)
     {
         var nomeOriginal = perfil.Nome;
-        var p = new StackPanel { Spacing = 10, Margin = new Thickness(0, 12, 0, 0) };
+        var p = new StackPanel { Spacing = 14 };
         void Salvar(Action<Perfil> m)
         {
             Gravar(c =>
@@ -258,7 +278,7 @@ public sealed class JanelaDeConfiguracoes : Window
         }
         TextBox Texto(string? v, Action<string> gravar, string? dica = null)
         {
-            var t = new TextBox { Text = v ?? "", Width = 360, Watermark = dica };
+            var t = new TextBox { Text = v ?? "", Watermark = dica };
             t.LostFocus += (_, _) =>
             {
                 if ((t.Text ?? "") != (v ?? "")) { gravar(t.Text ?? ""); v = t.Text; }
@@ -271,8 +291,11 @@ public sealed class JanelaDeConfiguracoes : Window
         p.Children.Add(Campo("Ícone", Texto(perfil.Icone, v => Salvar(x => x.Icone = string.IsNullOrWhiteSpace(v) ? null : v), "um caractere ou emoji")));
         var esquemas = new List<string> { "" };
         esquemas.AddRange(Gerenciador.Config.TodosOsEsquemas().Select(e => e.Nome));
-        p.Children.Add(Campo("Esquema de cores", Escolha(esquemas, esquemas.Select(e => e == "" ? "o da configuração" : e).ToList(), perfil.Esquema ?? "",
-            v => Salvar(x => x.Esquema = v == "" ? null : v))));
+        var esquema = Escolha(esquemas, esquemas.Select(e => e == "" ? "o da configuração" : e).ToList(), perfil.Esquema ?? "",
+            v => Salvar(x => x.Esquema = v == "" ? null : v));
+        esquema.Width = double.NaN;
+        esquema.HorizontalAlignment = HorizontalAlignment.Stretch;
+        p.Children.Add(Campo("Esquema de cores", esquema));
         p.Children.Add(Campo("Cor da aba", Texto(perfil.CorDaAba, v => Salvar(x => x.CorDaAba = string.IsNullOrWhiteSpace(v) ? null : v), "#3b78ff")));
         p.Children.Add(Marcar("Oculto (fora do menu e dos atalhos)", perfil.Oculto, v => Salvar(x => x.Oculto = v)));
         var apagar = new Button { Content = "Apagar o perfil" };
@@ -367,30 +390,25 @@ public sealed class JanelaDeConfiguracoes : Window
 
     private static StackPanel Pagina(string titulo)
     {
-        var t = new TextBlock { Text = titulo, FontSize = 20, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 8) };
+        var t = new TextBlock { Text = titulo, FontSize = 17, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
         t.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Texto"));
-        return new StackPanel { Spacing = 14, Children = { t } };
+        return new StackPanel { Spacing = 20, Children = { t } };
     }
 
     private static TextBlock Dica(string s)
     {
-        var t = new TextBlock { Text = s, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        var t = new TextBlock { Text = s, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
         t.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextoApagado"));
         return t;
     }
 
     private static Control Campo(string nome, Control controle, string? dica = null)
     {
-        var rotulo = new TextBlock { Text = nome, FontSize = 13, Margin = new Thickness(0, 0, 0, 4) };
+        var rotulo = new TextBlock { Text = nome, FontSize = 13, FontWeight = FontWeight.SemiBold };
         rotulo.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Texto"));
-        controle.HorizontalAlignment = HorizontalAlignment.Left;
-        var p = new StackPanel { Children = { rotulo, controle } };
-        if (dica is not null)
-        {
-            var d = Dica(dica);
-            d.Margin = new Thickness(0, 4, 0, 0);
-            p.Children.Add(d);
-        }
+        if (!double.IsNaN(controle.Width)) controle.HorizontalAlignment = HorizontalAlignment.Left;
+        var p = new StackPanel { Spacing = 8, Children = { rotulo, controle } };
+        if (dica is not null) p.Children.Add(Dica(dica));
         return p;
     }
 
@@ -430,6 +448,43 @@ public sealed class JanelaDeConfiguracoes : Window
             if (e.NewValue is { } v) mudou((double)v);
         };
         return n;
+    }
+
+    private static Control ItemDaSecao(string nome, string icone)
+    {
+        var desenho = Icones.Desenho(icone, 15, 1.2);
+        desenho.Opacity = 0.65;
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 10,
+            Children = { desenho, new TextBlock { Text = nome, VerticalAlignment = VerticalAlignment.Center } },
+        };
+    }
+
+    /// <summary>Poucas opções, em pílulas lado a lado (quebram para baixo se não couberem): a escolhida fica acesa.</summary>
+    private static Border Opcoes((string Valor, string Nome)[] opcoes, string atual, Action<string> mudou)
+    {
+        var fila = new WrapPanel();
+        void Acender(int i)
+        {
+            for (var k = 0; k < fila.Children.Count; k++) fila.Children[k].Classes.Set("ativo", k == i);
+        }
+        for (var i = 0; i < opcoes.Length; i++)
+        {
+            var qual = i;
+            var b = new Button { Content = opcoes[i].Nome };
+            b.Classes.Add("modo");
+            b.Click += (_, _) =>
+            {
+                Acender(qual);
+                mudou(opcoes[qual].Valor);
+            };
+            fila.Children.Add(b);
+        }
+        Acender(Math.Max(Array.FindIndex(opcoes, o => o.Valor.Equals(atual, StringComparison.OrdinalIgnoreCase)), 0));
+        var borda = new Border { Child = fila, HorizontalAlignment = HorizontalAlignment.Left };
+        borda.Classes.Add("modos");
+        return borda;
     }
 
     private static ComboBox Escolha(IReadOnlyList<string> valores, IReadOnlyList<string> nomes, string atual, Action<string> mudou)

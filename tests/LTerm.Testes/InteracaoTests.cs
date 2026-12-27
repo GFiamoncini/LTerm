@@ -122,9 +122,16 @@ public class InteracaoTests(ITestOutputHelper saida) : IDisposable
         Assert.NotEqual(antes, Gerenciador.Config.CursorPisca);
         Assert.Contains("\"cursorPisca\"", File.ReadAllText(Configuracao.Arquivo));
 
+        // as pílulas gravam e acendem a escolhida
+        var bloco = tela.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Bloco");
+        Assert.DoesNotContain("ativo", bloco.Classes);
+        bloco.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("bloco", Gerenciador.Config.Cursor);
+        Assert.Equal(["Bloco"], ((Panel)bloco.Parent!).Children.Where(b => b.Classes.Contains("ativo")).Select(b => ((Button)b).Content as string));
+
         // as outras páginas montam sem erro
         var secoes = tela.GetVisualDescendants().OfType<ListBox>().First();
-        for (var i = 1; i < 4; i++)
+        for (var i = 1; i < 5; i++)
         {
             secoes.SelectedIndex = i;
             Esperar.Um(20);
@@ -150,8 +157,11 @@ public class InteracaoTests(ITestOutputHelper saida) : IDisposable
         Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, tela.Rolagem.HorizontalScrollBarVisibility);
         Assert.False(tela.Rolagem.AllowAutoHide);
         var secoes = tela.GetVisualDescendants().OfType<ListBox>().First();
-        for (var i = 0; i < 5; i++)
+        // na largura de abertura e na menor
+        for (var n = 0; n < 10; n++)
         {
+            var i = n % 5;
+            if (n == 5) tela.Width = tela.MinWidth;
             secoes.SelectedIndex = i;
             Esperar.Um(30);
             var pagina = (Control)((ContentControl)tela.Rolagem.Content!).Content!;
