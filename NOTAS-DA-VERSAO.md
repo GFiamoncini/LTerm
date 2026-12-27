@@ -2,6 +2,10 @@
 
 A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
 
+## 1.0.0.9 — 27/12/2026
+
+- Nas Configurações, a lista que abre no campo da fonte usa a mesma letra do resto da tela.
+
 ## 1.0.0.8 — 27/12/2026
 
 - Nas Configurações, o cinza no lugar da cor de destaque (o roxo, no Dracula): as caixas de marcar, o controle

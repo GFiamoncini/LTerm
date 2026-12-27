@@ -7,8 +7,9 @@
   <Application.Styles>
     <FluentTheme />
 
-    <!-- :is(Window) e não Window: o seletor de tipo só pega o Window exato, e as janelas daqui são subclasses -->
-    <Style Selector=":is(Window)">
+    <!-- :is(Window) e não Window: o seletor de tipo só pega o Window exato, e as janelas daqui são subclasses.
+         A lista do AutoCompleteBox (as fontes, nas Configurações) não herda a letra da janela -->
+    <Style Selector=":is(Window), AutoCompleteBox ListBoxItem">
       <Setter Property="FontFamily" Value="Adwaita Sans, Cantarell, Inter, sans-serif" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Foreground" Value="{DynamicResource Texto}" />

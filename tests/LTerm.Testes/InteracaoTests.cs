@@ -158,6 +158,31 @@ public class InteracaoTests(ITestOutputHelper saida) : IDisposable
     }
 
     [AvaloniaFact]
+    public void AListaDeFontesTemALetraDaJanelaEOEscolhidoEmCinza()
+    {
+        var j = Abrir();
+        j.Executar("configuracoes");
+        Esperar.Um(80);
+        var tela = JanelaDeConfiguracoes.Aberta!;
+        var fonte = tela.GetVisualDescendants().OfType<AutoCompleteBox>().First();
+        fonte.GetVisualDescendants().OfType<TextBox>().First().Focus();
+        fonte.Text = "";
+        fonte.IsDropDownOpen = true;
+        Esperar.Um(200);
+        tela.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        Esperar.Um(200);
+        JanelaTests.Foto(tela, "14-lista-de-fontes");
+        var itens = TopLevel.GetTopLevel(fonte)!.GetVisualDescendants().OfType<ListBoxItem>()
+            .Where(i => i.GetVisualAncestors().OfType<ListBox>().First().Name == "PART_SelectingItemsControl").ToList();
+        Assert.NotEmpty(itens);
+        Assert.All(itens, i => Assert.Equal((tela.FontFamily, tela.FontSize), (i.FontFamily, i.FontSize)));
+        var escolhido = Assert.Single(itens, i => i.IsSelected);
+        var fundo = escolhido.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First().Background;
+        Assert.Equal(Application.Current!.Resources["Borda"], fundo);
+        tela.Close();
+    }
+
+    [AvaloniaFact]
     public void AsConfiguracoesArrastamRolamECabemNaLargura()
     {
         var j = Abrir();
