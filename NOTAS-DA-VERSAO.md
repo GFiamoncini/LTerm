@@ -2,6 +2,11 @@
 
 A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
 
+## 1.0.0.8 — 27/12/2026
+
+- Nas Configurações, o cinza no lugar da cor de destaque (o roxo, no Dracula): as caixas de marcar, o controle
+  da opacidade, as pílulas, o "Fechar", o campo em foco e as listas. As abas, a paleta e os diálogos não mudam.
+
 ## 1.0.0.7 — 27/12/2026
 
 - A tela de Configurações é sempre opaca: a opacidade do fundo vale para as janelas do terminal. Com o

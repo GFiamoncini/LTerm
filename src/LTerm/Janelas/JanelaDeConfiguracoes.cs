@@ -101,7 +101,6 @@ public sealed class JanelaDeConfiguracoes : Window
         var cartao = new Border { Child = Rolagem };
         cartao.Classes.Add("cartao");
         var fechar = new Button { Content = "Fechar", MinWidth = 84, HorizontalAlignment = HorizontalAlignment.Right, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
-        fechar.Classes.Add("primario");
         fechar.Click += (_, _) => Close();
         var grade = new Grid
         {

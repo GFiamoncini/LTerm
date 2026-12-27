@@ -134,6 +134,15 @@
     <Style Selector="Border.cartao TextBox:pointerover /template/ Border#PART_BorderElement, Border.cartao TextBox:focus /template/ Border#PART_BorderElement">
       <Setter Property="Background" Value="{DynamicResource FundoDoTerminalOpaco}" />
     </Style>
+    <Style Selector="Border.cartao TextBox">
+      <Setter Property="SelectionBrush" Value="{DynamicResource Borda}" />
+    </Style>
+    <Style Selector="Border.cartao TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextoApagado}" />
+    </Style>
+    <Style Selector="Border.cartao AutoCompleteBox ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Borda}" />
+    </Style>
     <Style Selector="Border.modos">
       <Setter Property="BorderBrush" Value="{DynamicResource Borda}" />
       <Setter Property="BorderThickness" Value="1" />
@@ -156,7 +165,7 @@
     </Style>
     <Style Selector="Button.modo.ativo /template/ ContentPresenter, Button.modo.ativo:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Borda}" />
-      <Setter Property="Foreground" Value="{DynamicResource Destaque}" />
+      <Setter Property="Foreground" Value="{DynamicResource Texto}" />
     </Style>
     <!-- a barra de rolagem fina e sem setas, sempre à vista -->
     <Style Selector="Border.cartao ScrollBar:vertical">

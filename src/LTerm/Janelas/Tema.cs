@@ -52,6 +52,18 @@ public static class Tema
         r["TextControlBorderBrush"] = Pincel(Misturar(faixa, texto, 0.18));
         r["TextControlBorderBrushPointerOver"] = Pincel(Misturar(faixa, texto, 0.28));
         r["TextControlBorderBrushFocused"] = Pincel(destaque);
+        // as caixas de marcar, o deslizante e as listas só existem nas Configurações: em cinza, sem o destaque
+        var cinza = Pincel(Misturar(texto, faixa, 0.45));
+        foreach (var estado in new[] { "", "PointerOver", "Pressed" })
+        {
+            r["CheckBoxCheckBackgroundFillChecked" + estado] = cinza;
+            r["CheckBoxCheckBackgroundStrokeChecked" + estado] = cinza;
+            r["CheckBoxCheckGlyphForegroundChecked" + estado] = Pincel(fundo);
+            r["SliderTrackValueFill" + estado] = cinza;
+            r["SliderThumbBackground" + estado] = cinza;
+            r["ComboBoxItemBackgroundSelected" + estado] = Pincel(Misturar(faixa, texto, 0.14));
+            r["ComboBoxItemForegroundSelected" + estado] = Pincel(texto);
+        }
         r["MenuFlyoutPresenterBackground"] = Pincel(Misturar(faixa, texto, escuro ? 0.05 : 0));
         r["MenuFlyoutPresenterBorderBrush"] = Pincel(Misturar(faixa, texto, 0.14));
 
