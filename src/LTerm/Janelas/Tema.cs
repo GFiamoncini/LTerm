@@ -29,6 +29,9 @@ public static class Tema
         r["FundoDoTerminal"] = Pincel(Color.FromArgb(alfa, fundo.R, fundo.G, fundo.B));
         r["FundoDaJanela"] = Pincel(Color.FromArgb(alfa, faixa.R, faixa.G, faixa.B));
         r["FundoDaAbaAtiva"] = Pincel(Color.FromArgb(alfa, fundo.R, fundo.G, fundo.B));
+        // as Configurações são sempre opacas: a opacidade é dos terminais
+        r["FundoDoTerminalOpaco"] = Pincel(fundo);
+        r["FundoDaJanelaOpaco"] = Pincel(faixa);
         r["FundoSobOMouse"] = Pincel(Misturar(faixa, texto, 0.08));
         r["FundoDoCartao"] = Pincel(escuro ? Misturar(faixa, texto, 0.05) : Colors.White);
         r["Texto"] = Pincel(texto);

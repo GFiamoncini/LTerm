@@ -114,7 +114,7 @@ public sealed class JanelaDeConfiguracoes : Window
         Grid.SetRow(fechar, 1);
         Grid.SetColumn(fechar, 1);
         var corpo = new DockPanel();
-        corpo.Bind(DockPanel.BackgroundProperty, new DynamicResourceExtension("FundoDoTerminal"));
+        corpo.Bind(DockPanel.BackgroundProperty, new DynamicResourceExtension("FundoDoTerminalOpaco"));
         DockPanel.SetDock(barra, Dock.Top);
         corpo.Children.Add(barra);
         corpo.Children.Add(grade);

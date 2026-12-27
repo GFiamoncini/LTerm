@@ -2,6 +2,11 @@
 
 A seção de cada versão (`## 1.0.0.N — data`) vira o texto da release no GitHub: escreva antes de criar a tag.
 
+## 1.0.0.7 — 27/12/2026
+
+- A tela de Configurações é sempre opaca: a opacidade do fundo vale para as janelas do terminal. Com o
+  esquema claro e opacidade baixa, quase não se via qual seção estava escolhida.
+
 ## 1.0.0.6 — 27/12/2026
 
 - As Configurações ganharam o desenho das do LNotas, no preto do LTerm: seções com ícone, a página num cartão

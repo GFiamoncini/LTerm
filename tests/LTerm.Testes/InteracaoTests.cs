@@ -141,6 +141,23 @@ public class InteracaoTests(ITestOutputHelper saida) : IDisposable
     }
 
     [AvaloniaFact]
+    public void AsConfiguracoesFicamOpacasComOTerminalTranslucido()
+    {
+        var j = Abrir(c => { c.Opacidade = 0.6; c.Esquema = "One Half Light"; });
+        j.Executar("configuracoes");
+        Esperar.Um(80);
+        var tela = JanelaDeConfiguracoes.Aberta!;
+        JanelaTests.Foto(tela, "13-configuracoes-opacas");
+        static byte Alfa(Avalonia.Media.IBrush? b) => ((Avalonia.Media.ISolidColorBrush)b!).Color.A;
+        var cartao = tela.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("cartao"));
+        var corpo = cartao.GetVisualAncestors().OfType<DockPanel>().First();
+        Assert.Equal(255, Alfa(cartao.Background));
+        Assert.Equal(255, Alfa(corpo.Background));
+        Assert.Equal(153, Alfa((Avalonia.Media.IBrush)Application.Current!.Resources["FundoDoTerminal"]!));
+        tela.Close();
+    }
+
+    [AvaloniaFact]
     public void AsConfiguracoesArrastamRolamECabemNaLargura()
     {
         var j = Abrir();

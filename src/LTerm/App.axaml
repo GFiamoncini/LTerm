@@ -112,12 +112,12 @@
       <Setter Property="Background" Value="{DynamicResource Borda}" />
     </Style>
     <Style Selector="Border.cartao">
-      <Setter Property="Background" Value="{DynamicResource FundoDaJanela}" />
+      <Setter Property="Background" Value="{DynamicResource FundoDaJanelaOpaco}" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
     <Style Selector="Border.caixa">
-      <Setter Property="Background" Value="{DynamicResource FundoDoTerminal}" />
+      <Setter Property="Background" Value="{DynamicResource FundoDoTerminalOpaco}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Borda}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
@@ -127,12 +127,12 @@
       <Setter Property="Margin" Value="0,0,0,1" />
     </Style>
     <Style Selector="Border.cartao TextBox, Border.cartao ComboBox, Border.cartao ButtonSpinner">
-      <Setter Property="Background" Value="{DynamicResource FundoDoTerminal}" />
+      <Setter Property="Background" Value="{DynamicResource FundoDoTerminalOpaco}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Borda}" />
       <Setter Property="CornerRadius" Value="5" />
     </Style>
     <Style Selector="Border.cartao TextBox:pointerover /template/ Border#PART_BorderElement, Border.cartao TextBox:focus /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="{DynamicResource FundoDoTerminal}" />
+      <Setter Property="Background" Value="{DynamicResource FundoDoTerminalOpaco}" />
     </Style>
     <Style Selector="Border.modos">
       <Setter Property="BorderBrush" Value="{DynamicResource Borda}" />
